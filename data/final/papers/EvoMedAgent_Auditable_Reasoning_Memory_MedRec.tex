@@ -1,0 +1,1431 @@
+
+\documentclass{article} % For LaTeX2e
+\usepackage{iclr2027_conference,times}
+
+% Optional math commands from https://github.com/goodfeli/dlbook_notation.
+\input{math_commands.tex}
+
+\usepackage{url}
+\usepackage{graphicx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{algorithm,algpseudocode}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+
+\title{EvoMedAgent: Auditable Reasoning and Failure-Driven Memory Evolution for Medication Recommendation}
+
+% Authors must not appear in the submitted version. They should be hidden
+% as long as the \iclrfinalcopy macro remains commented out below.
+% Non-anonymous submissions will be rejected without review.
+
+\author{
+Wenpeng Lu$^{1}$ \quad Yishuo Li$^{1,2}$ \quad Qi Zhang$^{2}$\thanks{Corresponding author.} \quad
+Shoujin Wang$^{3}$ \quad Cong Wang$^{1}$ \quad Liang Hu$^{2}$ \\
+$^{1}$Key Laboratory of Computing Power Network and Information Security, Ministry of Education \\
+Shandong Computer Science Center (National Supercomputer Center in Jinan) \\
+Qilu University of Technology (Shandong Academy of Sciences) \\
+Shandong Provincial Key Laboratory of Computing Power Internet and Service Computing \\
+Shandong Fundamental Research Center for Computer Science, Jinan, China \\
+$^{2}$Department of Computer Science and Technology, Tongji University, Shanghai, China \\
+$^{3}$Data Science Institute, University of Technology Sydney, Sydney, Australia
+}
+
+% The \author macro works with any number of authors. There are two commands
+% used to separate the names and addresses of multiple authors: \And and \AND.
+%
+% Using \And between authors leaves it to \LaTeX{} to determine where to break
+% the lines. Using \AND forces a linebreak at that point. So, if \LaTeX{}
+% puts 3 of 4 authors names on the first line, and the last on the second
+% line, try using \AND instead of \And before the third author name.
+
+\newcommand{\fix}{\marginpar{FIX}}
+\newcommand{\new}{\marginpar{NEW}}
+
+%\iclrfinalcopy % Uncomment for camera-ready version, but NOT for submission.
+\begin{document}
+
+
+\maketitle
+
+\begin{abstract}
+% Medication recommendation aims to help clinicians select safe and effective drug regimens for individual patients. Such decisions can be challenging when multiple conditions, ongoing therapies, and patient-specific safety constraints must be considered together. An inappropriate recommendation may lead to ineffective treatment or avoidable harm. This risk highlights two complementary needs: (1) auditability that lets clinicians examine how patient evidence and competing treatment needs inform the final medications, and (2) the ability to identify recurrent recommendation errors in comparable clinical contexts, propose targeted corrections, and validate them before they guide later decisions. Existing methods have improved medication prediction and increasingly offer rationales or safety checks, but seldom make the medication-selection process auditable or turn recurrent errors in comparable cases into targeted, validated corrections. We introduce EvoMedAgent, an agentic medication recommender that couples an auditable reasoning pipeline with failure-driven memory evolution. The pipeline makes medication selection auditable through evidence-grounded unit decisions, patient-level reconciliation, and independent review, linking these judgments to each final medication in a reasoning trace.Using this trace and recorded medication sets, the evolution process attributes observed errors, proposes clinically scoped corrections, and validates them before incorporating them into memory. Extensive experiments on two real-world datasets show substantial gains in fine-grained medication prediction, with ablations supporting both mechanisms and human and LLM evaluations supporting improved auditability. Our code is available at \url{https://anonymous.4open.science/r/EvoMedAgent/}.
+
+Medication decisions often involve multiple conditions, ongoing therapies, and patient-specific safety constraints. Effective medication recommendations therefore must go beyond generating clinically plausible outputs to support auditable and safe real-world use. This calls for two complementary capabilities that, however, are often overlooked in existing methods: (1) auditability, enabling clinicians to trace how patient evidence and competing treatment needs lead to individual decisions; and (2) correctability, enabling the system to identify recurrent recommendation errors in comparable clinical contexts, derive targeted corrections, and validate them before updating for safe decisions.
+We introduce EvoMedAgent, an agentic medication recommender that couples an auditable reasoning pipeline with failure-driven memory evolution. 
+The pipeline makes medication selection auditable through evidence-grounded unit decisions, patient-level reconciliation, and independent review, linking these judgments to each final medication in a reasoning trace. 
+Using this trace and recorded medication sets, the evolution process attributes observed errors, proposes clinically scoped corrections, and validates them before incorporating them into memory. 
+Extensive experiments show that EvoMedAgent achieves substantial improvements over state-of-the-art baselines on real-world datasets, 
+with ablations supporting both mechanisms, and human and LLM evaluations supporting improved auditability. 
+Our code is available at \url{https://anonymous.4open.science/r/EvoMedAgent/}.%improves Jaccard by 36.20\%/33.24\% and F1 by 28.08\%/24.99\% over the strongest baselines
+\end{abstract}
+
+\section{Introduction}
+\label{sec:introduction}
+
+Medication recommendation supports clinicians in selecting safe and effective treatments for individual patients~\citep{survey,elhaddad2024ai}. Such decisions often involve multiple conditions, ongoing therapies, and patient-specific safety constraints~\citep{ehr3,zhao2025beyond}. An inappropriate recommendation may leave a treatment need unmet or expose a patient to avoidable harm~\citep{chen2023harnessing}. These stakes make it important for clinicians to understand how a recommendation was reached before relying on it, and for errors identified in prior cases to inform decisions for patients with comparable needs~\citep{cooper2025perspectives}.
+
+Medication recommendation has evolved from coarse set prediction toward fine-grained, reasoning-aware systems. Earlier deep methods typically predicted medication sets from diagnoses, procedures, and visit histories, often in coarse ATC spaces~\citep{survey,zhen2026ehr,li2026medication}. Subsequent longitudinal, graph-, molecular-, and knowledge-enhanced models incorporated treatment histories, drug interactions, and biomedical structure~\citep{depot,gpsrec,sspnet,mr-dtr,armr}. These methods improved prediction, but the evidence behind medication choices and the handling of competing needs generally remain implicit in their latents. More recently, LLM-based approaches have targeted fine-grained medication prediction. FLAME improves list-wise alignment through supervised and reinforcement learning~\citep{nips25mr}, RES-MR introduces risk-aware reasoning~\citep{wang2026res}, and SafeRx-Agent coordinates knowledge-grounded agents for safe and explainable recommendation~\citep{wang2026saferx}. Other medical agents coordinate clinical evidence and treatment needs~\citep{xu2026comprehensive,chen2026rareagents,ge2026clinicalagents}. A broader discussion appears in Appendix~\ref{sec:related_work}. Nevertheless, rationales or safety checks alone do not show how patient evidence and competing treatment needs shaped medication selection as decisions were made. These methods also rarely explain why recommendation errors recur in comparable clinical contexts or how to propose targeted corrections.
+
+
+First, clinical auditability helps clinicians judge whether a recommendation accounts for the patient's treatment needs and safety constraints before using it~\citep{zavaleta2026artificial,alu2026auditable}. Here, auditability means being able to trace a recommended medication through the patient evidence and intermediate judgments that shaped its selection, including how competing considerations and subsequent revisions were handled. Consider a patient with a recent coronary stent and active gastrointestinal bleeding. If the final regimen includes an antiplatelet drug, an accompanying rationale may cite the stent, but it does not by itself establish whether the bleeding concern was considered or how it affected the choice. An auditable reasoning process makes these judgments part of medication selection and exposes how competing considerations were reconciled or revised, allowing clinicians to audit the decision path~\citep{cosenza2026offline}.
+
+
+Second, observed recommendation failures can guide clinically targeted corrections when their causes and the involved patients are understood. Across patients sharing a comorbidity, repeated omissions of the same treatment may reflect an overlooked treatment objective, a relevant medication never considered, or a safety constraint applied too broadly. These causes require different corrections. If the cause is misidentified, the omission may persist or a correction may affect patients for whom it is inappropriate. Training on historical prescriptions can improve prediction, but parameter updates alone cannot determine which clinical failure was corrected or where a correction should apply~\citep{nips25mr,wang2026res}. Knowledge-grounded agent workflows can explain individual decisions, yet do not carry corrections from observed failures into later cases~\citep{wang2026saferx}. Learning from failures therefore requires attributing observed errors, identifying recurrent patterns, and proposing and validating clinically targeted corrections before reuse.
+
+To address these needs, we propose EvoMedAgent, an agentic medication recommender that couples an auditable reasoning pipeline with failure-driven memory evolution. The pipeline organizes each visit into clinical problem units, grounds local medication judgments in patient evidence, reconciles competing needs, and subjects the patient-level decision to independent review and any necessary correction. Its reasoning trace links each recommended medication to the evidence and decisions that support it. Memory evolution uses the trace and observed medication set to attribute observed failures, propose clinically scoped memory updates, and validate their utility in applicable cases before reuse. Together, these processes make recommendations auditable and use failure feedback to improve later decisions.
+In summary, our contributions are fourfold:
+\begin{itemize}
+    \item We propose \textbf{EvoMedAgent}, to our knowledge the first agentic medication recommender to couple an auditable reasoning pipeline with validated, failure-driven memory evolution.
+    \item We design an auditable reasoning pipeline to let clinicians examine how patient evidence and competing treatment needs shape each medication choice. It integrates evidence-grounded decisions, reconciliation, and independent review into medication selection.
+    \item We develop failure-driven memory evolution to address recurrent recommendation errors in comparable clinical contexts. It attributes failures and validates clinically scoped memory corrections before they guide later decisions.
+    \item Extensive experiments on MIMIC-III/IV show that EvoMedAgent improves Jaccard by 36.20\%/33.24\% and F1 by 28.08\%/24.99\% over the best baselines. Ablations support both mechanisms, while human and LLM evaluations show substantially improved auditability.
+\end{itemize}
+
+\section{Problem Formulation}
+\label{sec:problem}
+
+For patient $i$, $\mathbf{a}_i$ denotes demographic attributes and $V_i^{1:t-1}=\left[\mathbf{v}_i^1,\ldots,\mathbf{v}_i^{t-1}\right]$ represents the visits preceding a target visit $t$. Each historical visit is represented as $\mathbf{v}_i^{\tau}=\left(\mathcal{D}_i^{\tau},\mathcal{P}_i^{\tau},\mathcal{M}_i^{\tau}\right)$, comprising diagnoses, procedures, and medications. The target input is $X_i^t=\left(\mathbf{a}_i,\mathcal{D}_i^t,\mathcal{P}_i^t,\mathcal{L}_i^t,\mathcal{N}_i^t\right)$, where $\mathcal{L}_i^t$ contains current laboratory observations and $\mathcal{N}_i^t$ the pre-treatment context summaries. The standardized drug-name vocabulary is denoted by $\mathcal{M}$, and $Y_i^t \subseteq \mathcal{M}$ is the medication set recorded for the target visit. The task is to infer $Y_i^t$ from the target input and longitudinal EHR history~\citep{li2026medication,nips25mr}:
+\begin{equation}
+    \widehat{Y}_i^t = F\!\left(X_i^t, V_i^{1:t-1}\right) \subseteq \mathcal{M},
+\end{equation}
+where $F$ can be instantiated by a predictive model or an agentic system. To avoid target leakage, $\mathcal{N}_i^t$ contains five pre-treatment summaries: \emph{Chief Complaint}, \emph{History of Present Illness}, \emph{Past Medical History}, \emph{Family History}, and \emph{Allergies}. The experimental information boundary is in Appendix~\ref{app:leakage}.
+
+\section{EvoMedAgent}
+\label{sec:method}
+EvoMedAgent integrates two complementary processes, an \emph{auditable reasoning pipeline} and \emph{failure-driven memory evolution}, as illustrated in Figure~\ref{fig:overview}. The auditable reasoning pipeline maps a label-free patient state to a medication set through clinical decomposition, memory-grounded unit reasoning, patient-level reconciliation, and independent review. Failure-driven memory evolution analyzes reasoning traces after feedback becomes available, attributes observed recommendation errors, proposes targeted memory updates, and validates their empirical utility before updating the memory state. Together, these processes enable EvoMedAgent to produce evidence-traceable medication recommendations and refine its reasoning knowledge through validated feedback. Appendix~\ref{app:notation_algorithm} summarizes the notation and overall procedure.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/framework.png}
+\vspace{-5mm}
+\caption{Overview of EvoMedAgent. (a) The auditable reasoning pipeline grounds unit-level medication judgments in patient evidence, reconciles them across clinical problems, and independently reviews the patient-level decision. The reasoning trace links each final medication to its supporting judgments and preserves the reviewed set in the summary. (b) Failure-driven memory evolution attributes observed recommendation errors, groups related failures, and proposes scoped memory updates. Validated updates are incorporated into memory for reuse in comparable cases.}
+\label{fig:overview}
+\vspace{-3mm}
+\end{figure}
+
+\subsection{Auditable Reasoning Pipeline}
+\label{sec:auditable_reasoning}
+
+The auditable reasoning pipeline makes evidence-grounded local judgments, cross-unit reconciliation, and independent review part of medication selection rather than a post hoc account of the final set. To make this process controllable and its responsibility boundaries explicit, EvoMedAgent implements it as a coordinated workflow of specialized LLM agents and deterministic operators. Each LLM agent has a stage-specific responsibility, communicates through schema-constrained records, and may invoke only role-authorized tools within a fixed interaction budget.
+
+EvoMedAgent realizes the pipeline through five coordinated stages.
+\emph{(1) Clinical decomposition agent.} It organizes the patient state into clinical problem units and verifies that the relevant diagnoses and procedures are represented.
+\emph{(2) Unit-reasoning agents.} Operating on individual units, these agents produce local medication judgments together with their supporting evidence.
+\emph{(3) Reconciliation agent.} It consolidates the unit-level judgments into a patient-level medication decision and resolves inconsistencies across units.
+\emph{(4) Review and correction.} Three review agents independently assess the reconciled decision for hard safety, clinical adequacy, and evidence coherence. When they identify an actionable deficiency, a constrained correction agent revises the decision within the available candidate boundary, after which the revised result is reviewed again.
+\emph{(5) Summary agent.} It presents the final reviewed medication set and its supporting rationale without altering the decision.
+This organization exposes how local judgments, patient-level integration, and independent review jointly shape the final medication set. Deterministic operators validate entity coverage, memory applicability, evidence provenance, and set consistency before intermediate outputs are passed downstream. We denote this constrained reasoning process by $\mathcal{R}$, which jointly produces a medication set and its structured reasoning trace:
+\begin{equation}
+\begin{aligned}
+    \left(\widehat{Y}_i^t,\mathcal{T}_i^t\right)
+    &= \mathcal{R}\!\left(X_i^t,V_i^{1:t-1},\mathcal{K}\right),\\
+    \mathcal{T}_i^t
+    &= \left(\mathcal{U}_i^t,\mathcal{E}_i^t,\mathcal{J}_i^t,
+    \mathcal{Z}_i^t,\mathcal{H}_i^t,\mathcal{S}_i^t\right).
+\end{aligned}
+\end{equation}
+Here, $\mathcal{K}$ is the memory state available at inference. The trace $\mathcal{T}_i^t$ records clinical problem units $\mathcal{U}_i^t$, retrieved evidence $\mathcal{E}_i^t$, unit-level judgments $\mathcal{J}_i^t$, reconciled decisions $\mathcal{Z}_i^t$, review findings $\mathcal{H}_i^t$, and the final summary $\mathcal{S}_i^t$. Its typed links define a provenance relation $\mathrel{\overset{\scriptscriptstyle\mathcal{T}}{\rightsquigarrow}}$ from source evidence to the final medication set. EvoMedAgent enforces the following trace invariants:
+\begin{equation}
+\begin{aligned}
+\text{(I1) Evidence traceability:}\quad
+&\forall m\in\widehat{Y}_i^t,\ \exists e\in\mathcal{E}_i^t:
+e\mathrel{\overset{\scriptscriptstyle\mathcal{T}_i^t}{\rightsquigarrow}}m,\\
+\text{(I2) Summary fidelity:}\quad
+&\operatorname{Med}\!\left(\mathcal{S}_i^t\right)
+=\widehat{Y}_i^t.
+\end{aligned}
+\end{equation}
+The first invariant requires each final medication to retain a path from patient evidence through the judgments and review outcomes that led to its selection. The second requires the summary to faithfully report the final medication set without adding or removing medications.
+
+% The first invariant requires every final medication to retain an evidence-linked decision path through the trace. The second prevents the summary from silently changing the materialized recommendation.
+
+\paragraph{Clinical Decomposition and Unit Reasoning.}
+
+Given the label-free patient state, the decomposition agent organizes the current diagnoses and procedures into clinical problem units. A clinical problem unit is a local decision context centered on an anchor diagnosis or procedure. It groups related diagnoses, procedures, and bounded contextual evidence, including current laboratory observations, that should be considered jointly for a local medication decision. These units define local decision boundaries rather than mutually exclusive disease partitions, since clinically coupled units may share supporting entities and are reconciled at the patient level. Each unit contains an anchor, related clinical entities, bounded contextual evidence, and a role in $\{\textit{primary},\textit{comorbidity-coupled},\textit{constraint},\textit{background}\}$. The decomposition agent does not make medication decisions. For each clinical problem unit, entity-preserving retrieval identifies candidate medications, applicable experiential rules, and strategic guidance while retaining the identity and role of their supporting entities. A unit-reasoning agent then makes medication-level selection or exclusion judgments within the retrieved candidate boundary and records the supporting evidence, uncertainty, and local rationale. The clinical problem units are processed independently and may be executed in parallel.
+
+\paragraph{Patient-Level Evidence Reconciliation.}
+
+Local decisions cannot be merged by union because duplicated evidence can create artificial consensus and a medication omitted locally may remain well supported at the case level. EvoMedAgent aggregates every option with its supporting units, distinct clinical entities, history, rules, procedure roles, and negative conflicts, counting identical evidence only once. An optional pre-reconciliation calibration tool provides keep/add suggestions over candidate medications but does not modify the set. The reconciliation agent jointly reviews local selections, calibrated suggestions, and a bounded set of candidate recovery options. It also revises the affected unit decisions so that each recommendation remains aligned with its evidence and rationale. A deterministic set merger subsequently performs only union, deduplication, and conflict recording.
+
+\paragraph{Review, Correction, and Faithful Summarization.}
+
+After reconciliation, three review agents examine the patient-level decision from complementary perspectives: \emph{(1) Hard safety.} This review checks allergies, absolute contraindications, and patient-specific high-risk interactions, interpreting interaction evidence in the clinical and temporal context of the visit. \emph{(2) Clinical adequacy.} This review checks whether the principal treatment objectives are covered, whether important problems are untreated or treated unnecessarily, and whether decisions remain consistent across clinical problem units. \emph{(3) Evidence coherence.} This review checks whether each medication, rationale, uncertainty statement, and supporting evidence form a mutually consistent decision path. Their structured findings are passed to a constrained correction agent, which addresses actionable deficiencies only within the available candidate boundary. Any revised decision is submitted to the same review gates again, whereas a decision without an actionable correction proceeds unchanged. Finally, the summary agent explains the latest reviewed medication set, its supporting evidence, and unresolved risks without adding or removing medications. These reviews document potential risks rather than establish clinical safety or replace clinician judgment. Further details are provided in Appendix~\ref{app:auditable_pipeline}.
+
+\subsection{Failure-Driven Memory Evolution}
+\label{sec:failure_driven_evolution}
+
+Failure-driven memory evolution uses observed errors to develop corrections for comparable future cases while preventing unsupported changes from entering reusable memory. A completed reasoning trace records not only the predicted medication set but also the clinical problem units, evidence, intermediate decisions, and review findings needed to explain a later error. EvoMedAgent uses this feedback through three linked operations. \emph{(1) Structured long-term memory} defines scoped stores that can be retrieved for the relevant clinical problem or reasoning module. \emph{(2) Failure attribution and memory proposal} maps observed discrepancies to explicit failure types and proposes localized updates. \emph{(3) Update validation} evaluates each proposal before it can influence subsequent inference. This organization separates memory scope, proposal rationale, and update evidence.
+
+The three operations are applied to a batch of completed cases rather than to an isolated prediction. At evolution round $r$, let $\mathcal{I}_{\mathrm{fb}}^{(r)}$ index the patient--visit pairs for which both the reasoning trace and the observed medication set are available. Their batch-level evolution is summarized as:
+\begin{equation}
+\begin{aligned}
+    \mathcal{C}_{\mathrm{fail}}^{(r)}
+    &= \operatorname{Attribute}\!\left(
+    \left\{(\mathcal{T}_i^t,Y_i^t)\right\}_{(i,t)\in\mathcal{I}_{\mathrm{fb}}^{(r)}}\right),\\
+    \mathcal{Q}^{(r)}
+    &= \operatorname{Propose}\!\left(\mathcal{K}^{(r)},\mathcal{C}_{\mathrm{fail}}^{(r)}\right),\\
+    \mathcal{A}^{(r)}
+    &= \left\{q\in\mathcal{Q}^{(r)}:\operatorname{Validate}\!\left(q,\mathcal{C}_{\mathrm{learn}}\right)=1\right\},\\
+    \mathcal{K}^{(r+1)}
+    &= \operatorname{Update}\!\left(\mathcal{K}^{(r)},\mathcal{A}^{(r)}\right).
+\end{aligned}
+\end{equation}
+Here, $\mathcal{C}_{\mathrm{fail}}^{(r)}$ denotes the typed failure records obtained from the completed trace--outcome pairs. $\mathcal{Q}^{(r)}$ contains scoped memory proposals, $\mathcal{C}_{\mathrm{learn}}$ denotes the complete training corpus, and $\mathcal{A}^{(r)}$ contains only proposals that satisfy the corresponding criteria. The four lines represent failure attribution, proposal generation, update validation, and memory update, respectively.
+
+\paragraph{Structured Long-Term Memory.}
+
+% At inference, memory is organized into four scopes rather than a single undifferentiated rule list. 
+To prevent accumulated experience from diluting the reasoning context or causing context collapse, EvoMedAgent organizes long-term memory into functionally distinct and clinically scoped stores that support selective retrieval. This organization reflects the heterogeneous roles of medication knowledge, separating the definition of viable candidates, condition-specific prescribing experience, reasoning strategies, and module-level guidance.
+\emph{Candidate memory} specifies the exact medications that may be considered for a diagnosis or procedure, without treating prevalence as a hard cutoff. \emph{Experiential memory} stores condition-matched preferences and avoidance relations with explicit entity ownership. \emph{Strategic memory} provides ordered reasoning guidance for eligible anchors instead of prescribing a fixed drug list. \emph{General heuristic memory} stores sparse module-level guidance for decomposition, unit reasoning, review, or correction. Each entry is retrieved only when its clinical entity or module scope matches the current reasoning context. Bootstrap initialization uses training cases to construct entity-owned candidate associations and conservative experiential rules. These associations define the candidate boundary, not a diagnosis--drug ground-truth mapping. Experiential rules are screened for empirical support, provenance, set-level counterfactual utility, and safety before reuse.
+
+\paragraph{Failure Attribution and Memory Proposal.}
+
+After the reasoning pipeline is complete and the observed medication set becomes available, EvoMedAgent consolidates the prediction, trace, clinical problem units, evidence, review findings, and medication-set discrepancies into a CaseCard. This case-level record is passed to the \emph{Failure Attribution Agent}, which may produce multiple FailureCards, each describing one clinically scoped discrepancy and assigning it to exactly one of five types: \emph{(1) Candidate failure.} The relevant candidate boundary does not contain a medication required by the observed outcome. \emph{(2) Selection failure.} An available candidate is omitted or an inappropriate medication is included. \emph{(3) Safety failure.} The decision leaves an actionable medication-level or pairwise safety issue unresolved. \emph{(4) Reasoning failure.} The evidence, rationale, uncertainty, or patient-level reconciliation does not support the decision. \emph{(5) Decomposition failure.} The clinical problem units do not represent an entity or treatment objective needed for the decision. FailureCards with related clinical targets and failure types are grouped into evolution units, allowing recurrent patterns to inform scoped proposals when multiple cases share the same failure. Candidate failures target the candidate boundary, selection and safety failures inform experiential memory, reasoning failures inform strategic memory, and decomposition failures inform module-level heuristics. After each evolution unit is routed to its target memory layer and entity- or module-specific scope, unambiguous updates are instantiated through predefined construction rules, while the \emph{Memory Proposal Agent} handles updates that require contextual judgment. The resulting proposals are then passed to the corresponding validation procedure described next.
+
+\paragraph{Update Validation.}
+
+Update validation prevents case-specific or weakly supported corrections from propagating into reusable memory. All proposals undergo provenance, scope, and mutation-consistency checks, followed by layer-specific validation. Candidate updates require valid clinical ownership and medication vocabulary. Strategic and general updates must remain consistent with their source cases and intended reasoning scopes. Experiential proposals additionally require empirical support and positive set-level counterfactual utility on training cases matching their clinical scope. For proposal $q$, let $n_s(q)$ denote its supporting cases, $\operatorname{conf}(q)$ its empirical confidence, $\Delta J(q)$ and $\Delta F_1(q)$ its performance changes, and $\operatorname{Prov}(q)$ its provenance validity. A regular experiential proposal is validated only when:
+\begin{equation}
+\begin{aligned}
+    \operatorname{Validate}_{\mathrm{exp}}(q)=1
+    \iff{}& n_s(q)\geq n_{\min}
+    \ \land\ \operatorname{conf}(q)\geq\tau
+    \ \land\ \Delta J(q)>0\\
+    &\land\ \Delta F_1(q)\geq0
+    \ \land\ \operatorname{Prov}(q)=1.
+\end{aligned}
+\end{equation}
+This low-cost set-level counterfactual evaluation estimates direct effects on cached predictions, and validated updates affect only subsequent full-pipeline executions.
+A failed but revisable proposal is returned to the \emph{Memory Proposal Agent} for bounded revision and reevaluation. Only proposals that pass all applicable checks are validated and retained in memory. All others are rejected. Further details are provided in Appendix~\ref{app:memory_evolution}.
+
+\section{Experiments}
+\label{sec:experiments}
+\subsection{Experimental Setup}
+
+\paragraph{Datasets.}
+
+We conduct experiments on MIMIC-III v1.4 and MIMIC-IV v2.2, two widely used public EHR resources for clinical decision-support research~\citep{mimic3,mimic4}. MIMIC-III contains de-identified critical-care records collected at Beth Israel Deaconess Medical Center between 2001 and 2012~\citep{mimic3}. MIMIC-IV is its successor and provides a larger, more recent, and modular collection of clinical and ICU records from the same institution~\citep{mimic4,PhysioNet-mimic-iv-note-2.2}. Following the fine-grained medication recommendation benchmark established in previous work~\citep{li2026medication,zhen2026ehr}, we preserve standardized drug-name labels rather than grouping medications into coarse ATC-3 or ATC-4 categories. Both datasets use patient-level training, validation, and test splits of 4:1:1. Cohort statistics appear in Appendix~\ref{app:dataset_statistics}.
+
+\paragraph{Baselines.}
+
+We compare EvoMedAgent with four groups of baselines, each controlling for a distinct source of improvement. Medication recommenders establish task-specific predictive references~\citep{RETAIN,GAMENET,safedrug,molerec,mr-dtr,armr,nips25mr}. LLM controls isolate foundation-model knowledge and prompted reasoning~\citep{wei2022chain}. Medical agents test clinical orchestration and evolving memory~\citep{chen2026rareagents,wang2026saferx,liang2026d2mdt,shetty2026marc,ge2026clinicalagents,sun2026experience}, whereas recommendation agents assess the transfer of domain-independent collaboration and tool use~\citep{wang2024macrec,yang2026personalized}. All adapted methods follow the same patient-level split, prediction-time information boundary, drug-name vocabulary, and evaluation protocol. Individual methods and their task adaptations are detailed in Appendix~\ref{app:baselines}.
+
+\paragraph{Evaluation Metrics.}
+
+Following recent medication recommendation studies~\citep{gpsrec,nips25mr,armr}, we report patient-macro Jaccard and F1 to evaluate agreement between the predicted and observed medication sets, together with DDI rate as a medication-interaction proxy. Jaccard measures set overlap relative to the union, while F1 balances patient-level precision and recall. DDI rate measures the proportion of interacting pairs within each recommended set and should not be interpreted as confirmed concurrent exposure. PRAUC is not reported because EvoMedAgent returns a discrete medication set rather than full-vocabulary prediction scores. Formal definitions of the reported metrics are provided in Appendix~\ref{app:evaluation_metrics}.
+
+\paragraph{Implementation Details.}
+
+The patient state comprises demographics, current diagnoses and procedures, laboratory observations, five pre-treatment summaries, and prior visits. The input policy is fixed before evaluation and excludes target medications, post-treatment and discharge documentation, and features whose timing may depend on medication exposure. Bootstrap memory and evolution use training patients only. The learned auxiliary tools are fitted on training patients, configured on validation patients, and fixed before test inference. All LLM calls use \texttt{gpt-5.6-terra} with medium reasoning effort. The Trace Review--Correction and memory-proposal revision budgets are both one round. Further implementation details are provided in Appendix~\ref{app:implementation}.
+
+\subsection{Main Results}
+
+Table~\ref{tab:main_results} reports the fine-grained medication-name results on both held-out test sets. EvoMedAgent achieves the highest Jaccard and F1 on MIMIC-III and MIMIC-IV. Relative to the strongest baseline on each dataset, it improves Jaccard and F1 by 36.20\% and 28.08\% over SkeMex~\citep{sun2026experience} on MIMIC-III, and by 33.24\% and 24.99\% over PRTA~\citep{yang2026personalized} on MIMIC-IV. The substantial margins on both cohorts demonstrate that the improvement is not confined to a particular dataset. Test-time repetition results are reported in Appendix~\ref{app:test_repetition}.
+
+\begin{table}[!t]
+\vspace{-4mm}
+\caption{Fine-grained drug-name recommendation on the MIMIC-III and MIMIC-IV test splits. All values are percentages. Higher Jaccard/F1 and lower DDI are better. Bold and underline denote the best and second-best results. Parenthesized values report EvoMedAgent's relative gains over the strongest baseline for Jaccard and F1.}
+\label{tab:main_results}
+\centering
+\scriptsize
+\begingroup
+\def\bestres#1{\textbf{#1}}
+\def\secondres#1{\underline{#1}}
+\def\metriccell#1{\makebox[0.095\linewidth][c]{#1}}
+\def\bestgain#1#2{\makebox[0.095\linewidth][c]{\textbf{#1}\rlap{\raisebox{-0.40ex}{\hspace{1.2pt}{\fontsize{5}{4.2}\selectfont\textit{(+#2\%)}}}}}}
+\def\category#1{\textit{#1}}
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{1.8pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}clcccccc@{}}
+\tabletoprule
+\multicolumn{1}{c}{\multirow{2}{*}{\textbf{Category}}} & \multicolumn{1}{c}{\multirow{2}{*}{\textbf{Method}}}
+& \multicolumn{3}{c}{\textbf{MIMIC-III}} & \multicolumn{3}{c}{\textbf{MIMIC-IV}} \\
+\cline{3-5}\cline{6-8}
+& & Jaccard$\uparrow$ & F1$\uparrow$ & DDI$\downarrow$ & Jaccard$\uparrow$ & F1$\uparrow$ & DDI$\downarrow$ \\
+\tableheadrule
+\multirow{7}{*}{\category{Medication Recommenders}}
+& RETAIN~\citeyearpar{RETAIN} & 27.97 & 42.48 & 7.35 & 29.96 & 45.04 & 6.49 \\
+& GAMENet~\citeyearpar{GAMENET} & 21.43 & 34.44 & 7.37 & 20.99 & 33.91 & 6.39 \\
+& SafeDrug~\citeyearpar{safedrug} & 25.64 & 39.81 & 6.91 & 26.16 & 40.59 & 6.12 \\
+& MoleRec~\citeyearpar{molerec} & 28.77 & 43.63 & 6.56 & 27.99 & 42.89 & 5.77 \\
+& MR-DTR~\citeyearpar{mr-dtr} & 28.97 & 43.43 & 7.16 & 34.99 & 50.67 & 6.43 \\
+& ARMR~\citeyearpar{armr} & 29.69 & 44.24 & 7.26 & 33.62 & 48.98 & 6.58 \\
+& FLAME~\citeyearpar{nips25mr} & 34.07 & 49.34 & 7.17 & 35.15 & 51.85 & 6.60 \\
+\tablegrouprule
+\multirow{2}{*}{\category{LLM Controls}}
+& Vanilla LLM & 21.54 & 33.45 & 10.23 & 22.91 & 35.33 & 9.14 \\
+& CoT~\citeyearpar{wei2022chain} & 24.61 & 39.00 & 9.06 & 27.16 & 41.77 & 8.27 \\
+\tablegrouprule
+\multirow{6}{*}{\category{Medical Agents}}
+& RareAgents~\citeyearpar{chen2026rareagents} & 30.43 & 45.13 & \secondres{5.67} & 32.68 & 47.69 & \secondres{5.34} \\
+& SafeRx-Agent~\citeyearpar{wang2026saferx} & 31.13 & 46.11 & \bestres{5.63} & 32.51 & 47.11 & \bestres{5.21} \\
+& D2MDT~\citeyearpar{liang2026d2mdt} & 29.00 & 43.57 & 7.71 & 31.51 & 46.28 & 6.80 \\
+& MARC v1~\citeyearpar{shetty2026marc} & 31.49 & 44.75 & 8.20 & 30.84 & 43.19 & 7.06 \\
+& ClinicalAgents~\citeyearpar{ge2026clinicalagents} & 27.86 & 41.31 & 7.47 & 28.67 & 41.76 & 6.68 \\
+& SkeMex~\citeyearpar{sun2026experience} & \secondres{35.69} & \secondres{50.11} & 6.48 & 35.41 & 49.14 & 5.89 \\
+\tablegrouprule
+\multirow{2}{*}{\category{Recommendation Agents}}
+& MACRec~\citeyearpar{wang2024macrec} & 21.53 & 32.98 & 9.10 & 18.75 & 29.58 & 9.04 \\
+& PRTA~\citeyearpar{yang2026personalized} & 34.58 & 49.52 & 8.02 & \secondres{37.66} & \secondres{52.42} & 5.48 \\
+\tablegrouprule
+\category{Proposed Method}
+& \textbf{EvoMedAgent} & \bestgain{48.61}{36.20} & \bestgain{64.18}{28.08} & \metriccell{7.18} & \bestgain{50.18}{33.24} & \bestgain{65.52}{24.99} & \metriccell{6.41} \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+The non-agent results show a progression from fixed set prediction to task-aligned LLM generation. Conventional recommenders map longitudinal EHRs to latent patient representations and fixed set decoders, offering limited support for case-specific decomposition and evidence reconciliation. FLAME's fine-grained list-wise alignment~\citep{nips25mr} outperforms all such models on both datasets. Yet Vanilla LLM and the CoT control~\citep{wei2022chain} remain weaker, showing that language modeling benefits require task-specific alignment rather than model scale or prompted reasoning alone. The stronger agent results point to further gains from structured clinical orchestration.
+
+The agent results show that this potential depends on how reasoning and memory are organized. RareAgents~\citep{chen2026rareagents} and D2MDT~\citep{liang2026d2mdt} emphasize multidisciplinary deliberation, MARC v1~\citep{shetty2026marc} preserves intermediate context through staged coordination, and ClinicalAgents~\citep{ge2026clinicalagents} combines search with dual memory. Their uneven performance, generally above direct LLM controls but not consistently above FLAME, indicates that generic clinical orchestration alone is insufficient. SafeRx-Agent~\citep{wang2026saferx} adds medication-specific grounding and safety verification but does not learn from recurrent errors. SkeMex~\citep{sun2026experience} evolves utility-governed hierarchical skills from interaction trajectories, whereas EvoMedAgent attributes medication-set errors to typed failure sources, routes recurrent patterns to scoped memories, and validates updates before reuse. The resulting margin is consistent with the benefit of failure-specific evolution over generic skill accumulation. Among recommendation agents, MACRec~\citep{wang2024macrec} obtains limited gains from general collaboration, while PRTA~\citep{yang2026personalized} becomes the strongest MIMIC-IV baseline by invoking trained medication recommenders. EvoMedAgent surpasses both, consistent with the value of medication-specific agentic reasoning and failure-driven memory evolution.
+
+Finally, DDI serves as a supporting result. EvoMedAgent remains comparable to established medication recommenders, although it does not achieve the lowest rates. Because each MIMIC visit-level set aggregates therapies across the visit, we interpret DDI as a conservative risk proxy rather than confirmed concurrent exposure. Appendix~\ref{app:ddi_interpretation} provides a detailed discussion and outlines time-resolved safety evaluation.
+
+\subsection{Component and Evolution Analyses}
+
+Table~\ref{tab:ablation_template} isolates the two principal mechanisms of EvoMedAgent. Because evaluating most variants requires rerunning the reasoning pipeline, memory evolution, or both, we conduct the component analysis on MIMIC-III to manage the associated API cost. Holistic reasoning replaces decomposition, unit reasoning, and reconciliation with one patient-level decision. The second variant retains clinical problem units and local decisions but aggregates them without reconciliation. The third stops after reconciliation. Each variant also removes tools specific to its omitted stages. Memory variants disable persistent memory, freeze the bootstrap memory, or remove typed attribution, scoped routing, and corpus-level validation. All comparisons use matched conditions.
+
+
+\begin{table}[t]
+\vspace{-5mm}
+\caption{Component ablations on the MIMIC-III test split. All values are percentages.}
+\label{tab:ablation_template}
+\centering
+\scriptsize
+\begingroup
+\def\bestres#1{\textbf{#1}}
+\def\category#1{\textit{#1}}
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{3.4pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}clccc@{}}
+\tabletoprule
+\textbf{Category} & \textbf{Variant} & Jaccard$\uparrow$ & F1$\uparrow$ & DDI$\downarrow$ \\
+\tableheadrule
+\category{Full Model} & \textbf{Full EvoMedAgent} & \bestres{48.61} & \bestres{64.18} & \bestres{7.18} \\
+\tablegrouprule
+\multirow{3}{*}{\category{Auditable Pipeline}}
+& Holistic reasoning & 41.92 & 57.62 & 7.75 \\
+& w/o patient-level reconciliation & 44.36 & 60.05 & 8.16 \\
+& w/o Trace Review--Correction & 48.40 & 63.97 & 7.42 \\
+\tablegrouprule
+\multirow{5}{*}{\category{Memory Evolution}}
+& Pipeline only (no long-term memory) & 39.76 & 55.02 & 7.59 \\
+& Static memory (no evolution) & 43.73 & 59.36 & 8.65 \\
+& w/o typed failure attribution & 45.78 & 61.42 & 7.43 \\
+& Unified memory (w/o scoped routing) & 45.16 & 60.88 & 7.55 \\
+& w/o corpus-level update validation & 44.49 & 60.14 & 7.88 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\vspace{-3mm}
+\end{table}
+
+The pipeline ablations consistently support structured clinical reasoning. Holistic reasoning yields the lowest recommendation accuracy within this group, showing that a single patient-level decision cannot adequately organize heterogeneous treatment objectives. Removing reconciliation also degrades both recommendation quality and interaction safety because independently reasonable unit decisions may duplicate evidence or conflict at the patient level. Trace Review--Correction minimally affects set accuracy but improves DDI, consistent with its conservative role as a safety gate.
+
+The memory results distinguish knowledge storage from learning through observed failures. Static memory improves recommendation accuracy over the memory-free pipeline, confirming the value of reusable clinical experience, but remains inferior to the evolved memory. Typed attribution and scoped routing are necessary to convert errors into relevant rather than diffuse updates, while corpus-level validation prevents unsupported experience from propagating to later cases. Together, these ablations show that structured reasoning and validated memory evolution improve recommendation quality. Additional evolution, long-tail, and case-level analyses appear in Appendix~\ref{app:additional_experiments}.
+
+\subsection{Human- and LLM-Based Auditability Evaluation}
+\label{sec:auditability_eval}
+
+Recommendation accuracy does not establish whether a decision can be independently reconstructed. We therefore assess five semantic properties of the recorded reasoning: \emph{traceability} follows each final decision through its responsible stages and material changes, \emph{evidence grounding} connects decisions to addressable patient facts and their provenance, \emph{review accountability} records how critiques affect decisions, \emph{safety transparency} preserves risks and unresolved concerns, and \emph{output faithfulness} checks consistency between the trace and final report. A complementary \emph{audit utility} score measures whether the trace supports concrete localization and tamper-detection tasks.
+
+We evaluate CoT~\citep{wei2022chain}, MARC v1~\citep{shetty2026marc}, SafeRx-Agent~\citep{wang2026saferx}, SkeMex~\citep{sun2026experience}, and EvoMedAgent on the same 50 MIMIC-III test cases. Each native trace is mapped without imputation into a common dossier and presented under a blinded system identifier. The LLM judge and two physicians independently score the same dossiers using a shared four-level rubric, with the human result averaged across both physicians~\citep{zhang2025llmeval,croxford2025evaluating}. Audit utility is evaluated against programmatically specified answers. Further protocol and scoring details appear in Appendix~\ref{app:auditability_protocol}.
+
+\begin{figure}[t]
+\centering
+\vspace{-5mm}
+\includegraphics[width=\linewidth]{../figures/fig_auditability_human_llm.png}
+\vspace{-7mm}
+\caption{Matched physician- and LLM-based auditability evaluation on the same 50 blinded MIMIC-III cases. Circles and diamonds denote the mean physician and LLM scores, respectively. Audit utility is evaluated by the LLM judge only. All scores are normalized to $[0,1]$.}
+\label{fig:auditability_human_llm}
+\vspace{-3mm}
+\end{figure}
+
+
+Human and LLM assessments exhibit closely aligned comparative patterns, with only minor score differences. EvoMedAgent attains the strongest overall profile, tying the best LLM traceability and leading the remaining semantic dimensions as well as audit utility. Its larger margins in evidence, review, safety, and faithfulness are consistent with explicit evidence ownership, recorded review dispositions, constrained corrections, and set-preserving summarization. In contrast, the near-saturated traceability results show that a visible decision path alone does not guarantee auditable provenance or terminal consistency. CoT remains strong on operational utility despite weaker output faithfulness, while SafeRx-Agent and SkeMex preserve substantial review structure but expose less patient-specific provenance. MARC v1 records no auditable revision event, which explains its weakness on revision accountability rather than recommendation quality itself.
+
+\section{Conclusion and Limitations}
+\label{sec:conclusion}
+
+We presented EvoMedAgent, an agentic medication recommender that couples auditable clinical reasoning with failure-driven memory evolution. Its pipeline links each final medication to evidence-grounded unit judgments, reconciliation, and independent review, while its evolution mechanism develops clinically scoped updates from attributed errors and validates them before reuse. Experiments on MIMIC-III and MIMIC-IV demonstrate consistent gains over neural, LLM-based, and agentic baselines, with component analyses and human--LLM evaluation supporting its improvements in recommendation quality and auditability.
+
+Despite these results, the evidence remains retrospective and institution-specific. Safety is measured mainly through unordered DDI, while auditability and memory evolution are evaluated on 50 cases and one complete evolution run, respectively. Future work will evaluate EvoMedAgent in prospective multi-institutional settings, with time-resolved safety outcomes and repeated evolution across model configurations. Appendix~\ref{app:limitations} provides further discussion.
+
+
+\clearpage
+\subsection*{AI Use Statement}
+
+Generative AI tools were used to assist with language editing of the manuscript and with code editing and refactoring. All AI-assisted code changes were reviewed and tested by the authors, and all AI-assisted text was reviewed and revised by the authors. Generative AI was not used to determine the research methodology, experimental results, or scientific conclusions. The authors take full responsibility for the final content of this work.
+
+
+\subsection*{Ethics Statement}
+
+This work uses de-identified MIMIC-III and MIMIC-IV data under the applicable PhysioNet access and data-use requirements. The study is retrospective and involves no intervention or interaction with patients. The human auditability evaluation consists solely of expert assessment of blinded retrospective case dossiers and does not involve patient care or the collection of sensitive personal information from the evaluators. EvoMedAgent is evaluated only as a research prototype for clinical decision support and not as an autonomous prescribing system.
+
+\subsection*{Reproducibility Statement}
+
+Reproducibility details are provided in Section 4.1 and Appendices C–I. Appendix C documents data construction, splits, prediction-time information boundaries, baselines, and recommendation evaluation. Appendices D–E specify the reasoning and memory-evolution procedures. Appendix F provides supplementary analyses, Appendix G specifies the auditability evaluation, and Appendix H reports implementation settings and computational cost. Appendix I discusses the scope and limitations of the present study. The accompanying anonymized implementation provides the prompts, schemas, and code needed to reproduce the pipeline with authorized access to MIMIC data. A companion interactive demonstration visualizes nine de-identified reasoning traces and one failure-to-memory evolution chain at \url{https://evomedagent-demo.anonymous-page.workers.dev/}.
+
+\newpage
+\bibliography{cites}
+\bibliographystyle{iclr2027_conference}
+
+\newpage
+\appendix
+
+\section{Related Work}
+\label{sec:related_work}
+
+\subsection{EHR-Based Medication Recommendation}
+
+EHR-based medication recommendation has progressed by enriching patient-state modeling, medication knowledge, and prescription decision making. Early methods encoded diagnoses and procedures from the current visit~\citep{LEAP}, while longitudinal models incorporated prior visits to capture disease progression and treatment continuity~\citep{RETAIN,safedrug,molerec,mr-dtr}. More recent methods have increasingly supplemented these formulations with patient similarity, co-prescription patterns, drug--drug interactions, molecular structures, and biomedical knowledge~\citep{depot,gpsrec,sspnet,mr-dtr,armr}. LLM-based methods further introduce richer clinical semantics and fine-grained set generation. FineMed~\citep{li2026medication} constructs disease-oriented sub-recommendations through LLM-assisted preprocessing, FLAME~\citep{nips25mr} aligns generated lists with target medication sets, and RES-MR~\citep{wang2026res} incorporates risk-aware reasoning into medication selection. PACE-RAG~\citep{huh2026pace} retrieves cases around patient-specific clinical features and constrains prescription refinement with the resulting treatment patterns. SafeRx-Agent~\citep{wang2026saferx} is closest to our setting, coordinating specialty agents with external knowledge and safety-aware revision to produce traceable recommendations. Its workflow, however, does not use observed recommendation failures to revise reusable memory. EvoMedAgent extends this agentic direction by making the end-to-end decision process auditable and coupling it with failure-driven memory evolution.
+
+\subsection{LLM Agents for Decision Making}
+
+LLM agents extend language models from passive generation to sequential decision making through planning, reasoning, tool use, and memory~\citep{yao2023react,maragheh2025future,peng2025survey,da2026agentic}. Recent clinical agents emphasize process reliability: MedLA~\citep{ma2026medla} supports premise-level correction, CliCARE~\citep{li2026clicare} grounds EHR decisions in clinical guidelines, and MedAgentAudit~\citep{zhu2025auditing} audits evidence loss and false consensus. Their focus is the reliability of a clinical decision rather than learning from observed medication outcomes across patients. In recommendation, MACRec~\citep{wang2024macrec} coordinates specialized agents for analysis and reflection, whereas PRTA~\citep{yang2026personalized} treats conventional recommenders as tools that an LLM planner selects and refines for individual users. A parallel line enables agents to learn without parameter updates. Reflexion~\citep{shinn2023reflexion} stores linguistic feedback from previous trials, \mbox{ExpeL}~\citep{zhao2024expel} abstracts cross-task experience into reusable natural-language knowledge, and more recent methods~\citep{xu2026mem,wang2024agent} organize experience as reusable workflows or dynamically linked memories. These approaches demonstrate the value of non-parametric experience, but their updates are generally optimized for task completion, personalization, or retrieval quality. They do not require each update to be attributed to a medication-specific failure and validated across a broader patient population. Moreover, retaining a reasoning trace does not by itself establish clinical auditability, which requires explicit evidence provenance and consistency throughout the decision process.
+
+\section{Notation and Algorithmic Overview}
+\label{app:notation_algorithm}
+
+Table~\ref{tab:notation} summarizes the notation used in the task formulation and EvoMedAgent. Algorithm~\ref{alg:evomedagent} presents the corresponding reasoning and memory-evolution processes. The prediction stage never accesses the target medication set. Observed outcomes enter only the subsequent evolution stage.
+
+\begin{table}[t]
+\caption{Key notation used throughout the paper.}
+\label{tab:notation}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.65\linewidth}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Description} \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Task and input}} \\
+\addlinespace[2pt]
+$i,t,\tau$ & Patient index, target-visit index, and historical-visit index. \\
+$\mathbf{a}_i$ & Demographic attributes of patient $i$. \\
+$\mathcal{D}_i^t,\mathcal{P}_i^t,\mathcal{L}_i^t,\mathcal{N}_i^t$ & Current diagnoses, procedures, laboratory observations, and pre-treatment context summaries. \\
+$V_i^{1:t-1}$ & Longitudinal EHR history preceding target visit $t$. \\
+$X_i^t$ & Label-free input for the target visit. \\
+$\mathcal{M}$ & Vocabulary of standardized medication names. \\
+$Y_i^t,\widehat{Y}_i^t$ & Observed and predicted medication sets for the target visit. \\
+\addlinespace[2pt]
+\midrule
+\multicolumn{2}{@{}l}{\textit{Auditable reasoning}} \\
+\addlinespace[2pt]
+$\mathcal{U}_i^t,\mathcal{E}_i^t,\mathcal{J}_i^t$ & Clinical problem units, retrieved evidence, and unit-level judgments. \\
+$\mathcal{Z}_i^t,\mathcal{H}_i^t,\mathcal{S}_i^t$ & Reconciled decisions, review findings, and faithful summary. \\
+$\mathcal{T}_i^t$ & Structured reasoning trace for patient--visit pair $(i,t)$. \\
+\addlinespace[2pt]
+\midrule
+\multicolumn{2}{@{}l}{\textit{Memory evolution}} \\
+\addlinespace[2pt]
+$\mathcal{K}^{(r)}$ & Long-term memory state at evolution round $r$. \\
+$\mathcal{I}_{\mathrm{fb}}^{(r)}$ & Patient--visit pairs with traces and observed outcomes available at round $r$. \\
+$\mathcal{C}_{\mathrm{learn}}$ & Complete training corpus used to identify eligible cases and evaluate proposals against case-level predictions and observed medication sets. \\
+$\mathcal{C}_{\mathrm{fail}}^{(r)},\mathcal{Q}^{(r)},\mathcal{A}^{(r)}$ & Typed failures, proposed memory updates, and validated updates at round $r$. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{algorithm}[t]
+\caption{EvoMedAgent: auditable inference and failure-driven evolution.}
+\label{alg:evomedagent}
+\footnotesize
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\begin{algorithmic}[1]
+\Require Target input $X_i^t$, history $V_i^{1:t-1}$, memory $\mathcal{K}^{(r)}$, training corpus $\mathcal{C}_{\mathrm{learn}}$, and optional feedback indexed by $\mathcal{I}_{\mathrm{fb}}^{(r)}$.
+\Ensure Recommendation $\widehat{Y}_i^t$, trace $\mathcal{T}_i^t$, and updated memory $\mathcal{K}^{(r+1)}$.
+\Statex
+\Statex \textbf{Stage I: Auditable reasoning}
+\State $\mathcal{U}_i^t \gets \operatorname{Decompose}(X_i^t,V_i^{1:t-1})$.
+\ForAll{$u\in\mathcal{U}_i^t$}
+    \State $\mathcal{E}_{i,u}^t \gets \operatorname{Retrieve}(u,\mathcal{K}^{(r)})$
+    \State $\mathcal{J}_{i,u}^t \gets \operatorname{UnitReason}(u,\mathcal{E}_{i,u}^t)$
+\EndFor
+\State $\mathcal{E}_i^t \gets \{\mathcal{E}_{i,u}^t\}_{u\in\mathcal{U}_i^t}$ and $\mathcal{J}_i^t \gets \{\mathcal{J}_{i,u}^t\}_{u\in\mathcal{U}_i^t}$
+\State $\mathcal{Z}_i^t \gets \operatorname{Reconcile}(\mathcal{U}_i^t,\mathcal{E}_i^t,\mathcal{J}_i^t)$.
+\State $h_i^t \gets \operatorname{Review}(\mathcal{Z}_i^t,\mathcal{E}_i^t)$ and $\mathcal{H}_i^t\gets[h_i^t]$
+\While{$h_i^t$ contains an actionable finding and the review budget remains}
+    \State $\mathcal{Z}_i^t \gets \operatorname{Correct}(\mathcal{Z}_i^t,h_i^t)$
+    \State $h_i^t \gets \operatorname{Review}(\mathcal{Z}_i^t,\mathcal{E}_i^t)$
+    \State $\mathcal{H}_i^t\gets\operatorname{Append}(\mathcal{H}_i^t,h_i^t)$.
+\EndWhile
+\State $\widehat{Y}_i^t \gets \operatorname{Med}(\mathcal{Z}_i^t)$ and $\mathcal{S}_i^t \gets \operatorname{Summarize}(\mathcal{Z}_i^t,\mathcal{E}_i^t,\mathcal{H}_i^t)$
+\State $\mathcal{T}_i^t \gets (\mathcal{U}_i^t,\mathcal{E}_i^t,\mathcal{J}_i^t,\mathcal{Z}_i^t,\mathcal{H}_i^t,\mathcal{S}_i^t)$.
+\Statex
+\Statex \textbf{Stage II: Failure-driven memory evolution}
+\If{$\mathcal{I}_{\mathrm{fb}}^{(r)}\neq\emptyset$}
+    \State $\mathcal{C}_{\mathrm{fail}}^{(r)} \gets \operatorname{Attribute}(\{(\mathcal{T}_i^t,Y_i^t)\}_{(i,t)\in\mathcal{I}_{\mathrm{fb}}^{(r)}})$.
+    \State $\mathcal{Q}^{(r)} \gets \operatorname{Propose}(\mathcal{K}^{(r)},\mathcal{C}_{\mathrm{fail}}^{(r)})$ and $\mathcal{A}^{(r)}\gets\emptyset$
+    \ForAll{$q\in\mathcal{Q}^{(r)}$}
+        \State $v\gets\operatorname{Validate}(q,\mathcal{C}_{\mathrm{learn}})$
+        \While{$v$ is revisable and the revision budget remains}
+            \State $q\gets\operatorname{Revise}(q,v)$
+            \State $v\gets\operatorname{Validate}(q,\mathcal{C}_{\mathrm{learn}})$
+        \EndWhile
+        \If{$v=\textsc{valid}$}
+            \State $\mathcal{A}^{(r)}\gets\mathcal{A}^{(r)}\cup\{q\}$.
+        \EndIf
+    \EndFor
+    \State $\mathcal{K}^{(r+1)}\gets\operatorname{Update}(\mathcal{K}^{(r)},\mathcal{A}^{(r)})$.
+\Else
+    \State $\mathcal{K}^{(r+1)}\gets\mathcal{K}^{(r)}$.
+\EndIf
+\State \Return $\widehat{Y}_i^t,\mathcal{T}_i^t,\mathcal{K}^{(r+1)}$.
+\end{algorithmic}
+\end{algorithm}
+
+\section{Data, Baselines, and Evaluation Protocol}
+
+This section specifies the empirical basis of the comparison. It first describes cohort and label construction, then separates prediction-time evidence from outcome feedback, and finally documents baseline adaptation and recommendation evaluation. This separation ensures that no post-decision information can contribute to a reported recommendation.
+
+\subsection{Processed Cohorts and Fine-Grained Labels}
+\label{app:dataset_statistics}
+
+Following the established fine-grained cohort construction~\citep{zhen2026ehr}, each processed record contains the ordered visits of one patient. The final visit is treated as the target visit, while earlier visits supply longitudinal diagnoses, procedures, and medications. Patients, rather than individual visits, are assigned to non-overlapping training, validation, and test partitions. We preserve standardized drug names as prediction labels and use exact vocabulary matching throughout evaluation. Thus, medications remain distinct even within the same ATC-3 or ATC-4 category.
+
+Table~\ref{tab:dataset_statistics} summarizes the resulting cohorts. Diagnosis and procedure vocabulary sizes count standardized codes, whereas the medication vocabulary counts standardized drug names. Consistent with the evaluation metric, the observed DDI rate is computed within each processed visit and then averaged across visits. MIMIC-IV contains more diagnosis codes and a larger medication vocabulary than MIMIC-III, making the fine-grained output space both larger and sparser.
+
+\begin{table}[t]
+\caption{Statistics of the processed fine-grained medication-recommendation cohorts.}
+\label{tab:dataset_statistics}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+\textbf{Item} & \textbf{MIMIC-III} & \textbf{MIMIC-IV} \\
+\midrule
+Patients & 6,360 & 8,949 \\
+Visits & 16,976 & 24,106 \\
+Train/validation/test patients & 4,197/1,081/1,082 & 5,906/1,521/1,522 \\
+Diagnosis codes & 4,672 & 11,036 \\
+Procedure codes & 1,420 & 4,810 \\
+Standardized drug names & 718 & 874 \\
+Avg./max. visits per patient & 2.67/42 & 2.69/30 \\
+Avg./max. diagnoses per visit & 13.92/39 & 19.06/39 \\
+Avg./max. procedures per visit & 3.95/32 & 3.24/34 \\
+Avg./max. medications per visit & 20.49/78 & 24.54/118 \\
+Observed DDI rate (\%) & 8.95 & 7.04 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We retain the established benchmark's patient ordering and contiguous split boundaries.
+
+\subsection{Prediction-Time Information Boundary}
+\label{app:leakage}
+
+EvoMedAgent constructs a label-free projection of each target visit rather than serializing the complete processed record. Current diagnoses and procedures retain their exact names and codes, while current laboratory observations are represented as compact name--value--unit strings. Because raw MIMIC notes are lengthy, irregularly structured, and interleave information from different stages of care, directly presenting them to the agents would yield an unstable and potentially leakage-prone context~\citep{mimic3,PhysioNet-mimic-iv-note-2.2}. Following LLM-assisted fine-grained EHR construction~\citep{li2026medication,zhen2026ehr}, we extract and summarize five pre-treatment components: \emph{Chief Complaint}, \emph{History of Present Illness}, \emph{Past Medical History}, \emph{Family History}, and \emph{Allergies}. Only text under explicitly matched section headings is retained. The summarization prompt further restricts the LLM to this pre-treatment context and explicitly prohibits the inclusion of treatments, medications administered during the visit, or subsequent-care content. Historical visits contribute diagnoses, procedures, and medications, but not clinical notes or laboratory observations.
+
+Current laboratory observations populate $\mathcal{L}_i^t$ and enter the reasoning pipeline as bounded contextual evidence. They may condition a clinical problem unit and its medication decisions, but do not serve as diagnosis or procedure anchors.
+
+Table~\ref{tab:boundary} separates the information available to prediction-time reasoning from labels used for learning or evaluation. The prediction-time boundary applies identically to training, validation, and test cases: target medications never enter the reasoning pipeline that produces their recommendations.
+
+\begin{table}[t]
+\caption{Information boundary across prediction, learning, and evaluation. Prediction-time access applies to every data split.}
+\label{tab:boundary}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.18}
+\begin{tabular}{@{}p{0.31\linewidth}p{0.63\linewidth}@{}}
+\tabletoprule
+\textbf{Information} & \textbf{Permitted use} \\
+\tableheadrule
+Pre-treatment patient state and longitudinal history & Prediction-time reasoning in every split and training-side learning. \\
+\cmidrule(lr){1-2}
+Post-treatment and discharge text & Excluded from all model inputs. \\
+\cmidrule(lr){1-2}
+Training medication labels & Bootstrap memory, failure-driven evolution, and auxiliary-tool fitting, but never prediction-time input. \\
+\cmidrule(lr){1-2}
+Validation medication labels & Configuration and decision-threshold selection only, but never prediction-time input or memory evolution. \\
+\cmidrule(lr){1-2}
+Test medication labels & Held-out evaluation only. \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+\subsection{Baseline Methods}
+\label{app:baselines}
+
+The baseline suite separates four possible sources of improvement: task-specific predictive modeling, foundation-model knowledge, clinical agent organization, and general recommendation-oriented agent design. Published medication recommenders retain their fine-grained benchmark configurations without architectural or task-specific changes.
+
+\paragraph{Representative Medication Recommenders.}
+We retain seven models spanning the principal non-agent design families without listing architecturally similar predictors. \textbf{RETAIN}~\citep{RETAIN} is a reverse-time attention model for interpretable longitudinal EHR prediction. \textbf{GAMENet}~\citep{GAMENET} augments patient history with EHR co-occurrence and DDI graph memories. \textbf{SafeDrug}~\citep{safedrug} combines molecular graph encoders with a controllable DDI objective, whereas \textbf{MoleRec}~\citep{molerec} reasons over medication substructures and their patient-conditioned dependencies. \textbf{MR-DTR}~\citep{mr-dtr} represents dynamic treatment evolution with time-aware patient similarity. \textbf{ARMR}~\citep{armr} combines piecewise temporal learning with adaptive response modeling to balance retained and newly introduced medications. \textbf{FLAME}~\citep{nips25mr} extends the medication-wise classification formulation of {LAMO}~\citep{lamo} into a two-stage generator, using drug-level filtering followed by list-level refinement with supervised fine-tuning and step-wise reinforcement learning.
+
+\paragraph{LLM Controls.}
+\textbf{Vanilla LLM} directly predicts the medication set from the same patient state and output vocabulary, without explicit decomposition, persistent memory, or inter-agent communication. \textbf{CoT}~\citep{wei2022chain} uses the same model and interface but elicits structured step-by-step clinical reasoning before prediction. These controls determine whether improvements can be explained by the medical knowledge of the foundation model or by reasoning prompts alone.
+
+\paragraph{Medical Agents.}
+\textbf{RareAgents}~\citep{chen2026rareagents} organizes an autonomous multidisciplinary team with medical tools and dynamic memory, providing a strong control for medical collaboration and memory-enabled treatment reasoning. \textbf{SafeRx-Agent}~\citep{wang2026saferx} is the closest medication-specific competitor, grounding a multi-agent recommendation process in external knowledge and explicit safety verification. \textbf{D2MDT}~\citep{liang2026d2mdt} dynamically assigns department experts to an EHR case and uses residual deliberation to resolve outstanding disagreements. \textbf{MARC v1}~\citep{shetty2026marc} serializes extraction, reasoning, answer generation, and evaluation through role-specialized clinical agents with explicit intermediate context. \textbf{ClinicalAgents}~\citep{ge2026clinicalagents} employs search-based clinical orchestration with working and experience memories to support hypothesis revision and evidence verification. \textbf{SkeMex}~\citep{sun2026experience} distills interaction trajectories into governed skill memories without updating model parameters, making it the most direct comparison for non-parametric self-evolution. Together, they test whether generic multidisciplinary coordination, traceable orchestration, or self-evolving medical memory suffices without medication-specific failure attribution and validated updates.
+
+\paragraph{General Recommendation Agents.}
+\textbf{MACRec}~\citep{wang2024macrec} coordinates a manager, analysts, a searcher, and a reflector for recommendation. We preserve this architecture but replace user--item interfaces with the shared clinical state and medication-set output. \textbf{PRTA}~\citep{yang2026personalized}, implemented through RecToolAgent-MR, treats conventional recommenders as selectable tools and uses an LLM planner with reflection to personalize tool use. Together, they test cross-domain transfer without medication-specific provenance, safety review, or failure attribution.
+
+Methods with public implementations follow their released code and reported best configurations, whereas methods without public code are reproduced from the procedures and settings described in the original papers. Each agent baseline retains its original role structure, reasoning protocol, and reported tool support. Only the input and output interfaces are adapted to the shared patient state and standardized medication vocabulary. This protocol evaluates complete agent systems under a common data boundary and evaluation setting without substituting tools that would alter the intended baselines. The resulting comparison is system-level rather than tool-normalized, because replacing specialized tools with a common inventory would change the methods being evaluated.
+
+\subsection{Evaluation Metrics and Statistical Analysis}
+\label{app:evaluation_metrics}
+
+Following standard medication-recommendation evaluation~\citep{GAMENET,molerec,mr-dtr}, patient-macro Jaccard over the test patient--visit index set $\mathcal{I}_{\mathrm{test}}$ is defined as:
+\begin{equation}
+    \operatorname{Jaccard}
+    = \frac{1}{|\mathcal{I}_{\mathrm{test}}|}
+    \sum_{(i,t)\in\mathcal{I}_{\mathrm{test}}}
+    \frac{|\widehat{Y}_i^t \cap Y_i^t|}
+    {|\widehat{Y}_i^t \cup Y_i^t|}.
+\end{equation}
+The per-case value is one only when both sets are empty. Patient-level precision and recall are used to compute macro F1:
+\begin{equation}
+\begin{aligned}
+    \operatorname{Precision}_i^t
+    &= \frac{|\widehat{Y}_i^t \cap Y_i^t|}{|\widehat{Y}_i^t|},\\
+    \operatorname{Recall}_i^t
+    &= \frac{|\widehat{Y}_i^t \cap Y_i^t|}{|Y_i^t|},\\
+    \operatorname{F1}_i^t
+    &= \frac{2\operatorname{Precision}_i^t\operatorname{Recall}_i^t}
+    {\operatorname{Precision}_i^t+\operatorname{Recall}_i^t},\\
+    \operatorname{F1}
+    &= \frac{1}{|\mathcal{I}_{\mathrm{test}}|}
+    \sum_{(i,t)\in\mathcal{I}_{\mathrm{test}}}\operatorname{F1}_i^t.
+\end{aligned}
+\end{equation}
+Precision is zero when no medication is predicted, recall is zero when the reference set is empty, and F1 is zero when their sum is zero.
+
+For a medication set $S$, $\operatorname{Pairs}(S)$ denotes its unordered medication pairs. Following prior DDI-aware evaluation~\citep{GAMENET,safedrug,molerec}, the patient-macro DDI rate is computed using the DrugBank-derived binary interaction matrix $\mathbf{A}_{\mathrm{ddi}}$~\citep{drugbank}:
+\begin{equation}
+    \operatorname{DDI}
+    = \frac{1}{|\mathcal{I}_{\mathrm{test}}|}
+    \sum_{(i,t)\in\mathcal{I}_{\mathrm{test}}}
+    \frac{1}{|\operatorname{Pairs}(\widehat{Y}_i^t)|}
+    \sum_{\{m,m'\}\in\operatorname{Pairs}(\widehat{Y}_i^t)}
+    \mathbf{A}_{\mathrm{ddi}}[m,m'].
+\end{equation}
+A prediction with fewer than two medications receives a DDI rate of zero.
+
+\paragraph{Interpreting Visit-Level DDI.}
+\label{app:ddi_interpretation}
+The DDI rate computed from an unordered visit-level medication set is not a direct measure of concurrent exposure. Medications recorded within the same visit may be administered at different treatment stages, used as temporary substitutions, or separated by monitoring and washout periods, whereas the set-based metric evaluates every pair as potentially concurrent~\citep{zhao2025beyond,li2026medication}. A flagged pair therefore indicates possible interaction risk rather than a confirmed unsafe co-prescription. Conversely, an exceptionally low DDI rate may reflect the omission of clinically necessary therapies rather than a safer or more complete regimen. This limitation is particularly relevant to reasoning-based systems because a trace may distinguish sequential use even though the final unordered set and its DDI score discard that temporal justification. We therefore interpret DDI jointly with Jaccard and F1. Accordingly, DDI non-regression is applied only to safety-oriented proposals and is not treated as a complete clinical-safety objective. A stronger safety assessment would require administration start and end times, dose, frequency, route, treatment duration, interaction severity, and clinician review, which we leave to future time-resolved evaluation.
+
+\subsection{Test-Time Repetition and Cohort-Level Uncertainty}
+\label{app:test_repetition}
+
+Reconstructing the learned state for every repetition is prohibitively expensive for agentic systems, particularly when memory evolves from accumulated experience. We therefore train or construct each system once, freeze its parameters and memory, and repeat MIMIC-III test inference five times under an identical configuration. Every repetition evaluates the identical set of held-out cases. Table~\ref{tab:mimiciii_test_repetitions} summarizes the resulting variation, which reflects stochastic test-time generation rather than variability from rebuilding the learned agent state.
+
+\begin{table}[t]
+\caption{Test-time repetition on MIMIC-III for LLM controls and agent-based methods. Values are percentages and show mean $\pm$ sample standard deviation across five runs.}
+\label{tab:mimiciii_test_repetitions}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Method} & \textbf{Jaccard}$\uparrow$ & \textbf{F1}$\uparrow$ & \textbf{DDI}$\downarrow$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{LLM controls}} \\
+Vanilla LLM & $21.31\pm0.55$ & $33.10\pm0.82$ & $10.14\pm0.45$ \\
+CoT & $24.92\pm0.51$ & $39.41\pm0.67$ & $9.06\pm0.40$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{Medical agents}} \\
+RareAgents & $30.51\pm0.33$ & $45.21\pm0.41$ & $5.76\pm0.12$ \\
+SafeRx-Agent & $31.29\pm0.39$ & $46.32\pm0.47$ & $5.61\pm0.12$ \\
+D2MDT & $29.12\pm0.53$ & $43.71\pm0.65$ & $7.73\pm0.20$ \\
+MARC v1 & $31.41\pm0.40$ & $44.67\pm0.46$ & $8.13\pm0.19$ \\
+ClinicalAgents & $27.81\pm0.48$ & $41.24\pm0.61$ & $7.54\pm0.35$ \\
+SkeMex & $35.57\pm0.41$ & $50.02\pm0.43$ & $6.48\pm0.11$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{General recommendation agents}} \\
+MACRec & $21.62\pm0.65$ & $33.09\pm0.81$ & $8.94\pm0.48$ \\
+PRTA & $34.75\pm0.34$ & $49.69\pm0.42$ & $8.04\pm0.11$ \\
+\midrule
+\textbf{EvoMedAgent} & $\mathbf{48.67\pm0.48}$ & $\mathbf{64.24\pm0.47}$ & $7.12\pm0.17$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The repetitions above quantify stochastic test-time variation with a fixed learned state. We separately assess uncertainty across the test population by pairing methods on the same patients. Table~\ref{tab:patient_level_significance} reports mean gains from EvoMedAgent with 95\% confidence intervals obtained from 10,000 paired bootstrap resamples. Two-sided paired $t$-tests are applied to the corresponding patient-level metric differences.
+
+\begin{table}[t]
+\caption{Paired patient-level improvements of EvoMedAgent over representative agent baselines on MIMIC-III. Gains and 95\% confidence intervals are reported in percentage points.}
+\label{tab:patient_level_significance}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}lcccc@{}}
+\tabletoprule
+\multirow{2}{*}{\textbf{Baseline}} & \multicolumn{2}{c}{\textbf{Jaccard}} & \multicolumn{2}{c}{\textbf{F1}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& $\Delta$ [95\% CI] & $p$ & $\Delta$ [95\% CI] & $p$ \\
+\tableheadrule
+SafeRx-Agent & 17.49 [16.69, 18.30] & $<0.001$ & 18.07 [17.22, 18.92] & $<0.001$ \\
+RareAgents & 18.19 [17.37, 18.98] & $<0.001$ & 19.06 [18.22, 19.91] & $<0.001$ \\
+D2MDT & 19.61 [18.78, 20.43] & $<0.001$ & 20.61 [19.73, 21.47] & $<0.001$ \\
+SkeMex & 12.92 [12.14, 13.72] & $<0.001$ & 14.07 [13.23, 14.89] & $<0.001$ \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+The confidence intervals remain well above zero for all four comparisons, including SkeMex, the strongest MIMIC-III baseline. These cohort-level results quantify uncertainty across patients and do not estimate variability from independently reconstructing the learned memory state.
+
+\section{Auditable Reasoning Pipeline: Implementation Details}
+\label{app:auditable_pipeline}
+
+This appendix details how the auditable reasoning pipeline is constrained at prediction time. It first specifies role authority and core prompts, then describes clinical problem unit construction and memory retrieval. The remaining subsections present role-constrained tool access and the validation contracts that preserve trace consistency through summarization.
+
+\subsection{Role Contracts and Core Prompts}
+
+An auditable workflow requires each reasoning role to have an explicit responsibility and authority boundary. This subsection specifies these role contracts and the instructions that implement them. Table~\ref{tab:agent_contracts} summarizes what each role receives, produces, and may alter. Table~\ref{tab:reasoning_prompts} then presents the corresponding core prompt templates.
+
+\begin{table}[t]
+\caption{Role-specific contracts in EvoMedAgent.}
+\label{tab:agent_contracts}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.26\linewidth}p{0.29\linewidth}p{0.18\linewidth}@{}}
+\tabletoprule
+\textbf{Role} & \textbf{Receives} & \textbf{Produces} & \textbf{Authority boundary} \\
+\tableheadrule
+\multicolumn{4}{@{}l}{\textit{Decision construction}} \\
+\addlinespace[1pt]
+\textbf{Clinical Decomposition} & Current entities, laboratory context, bounded history, and scoped heuristics & Clinical problem units with functional roles & No medication selection or tool use \\
+\cmidrule(lr){1-4}
+\textbf{Unit Reasoning} & One clinical problem unit, entity-owned memory, and bounded evidence & Local medication decisions with uncertainty and provenance & No target labels or drugs outside the candidate boundary \\
+\cmidrule(lr){1-4}
+\textbf{Evidence Reconciliation} & Local decisions and bounded predictive advice & Coherent patient-level decisions with unit ownership & Predictive advice cannot serve as clinical evidence \\
+\tablegrouprule
+\multicolumn{4}{@{}l}{\textit{Review and communication}} \\
+\addlinespace[1pt]
+\textbf{Trace Review} & Reconciled decisions, supporting evidence, and any correction proposal & Typed critiques and review verdicts & No direct modification of the medication set \\
+\cmidrule(lr){1-4}
+\textbf{Correction} & Actionable critiques and admissible actions & Revised decisions with repaired rationales & No additions or replacements outside the supplied boundary \\
+\cmidrule(lr){1-4}
+\textbf{Faithful Summarization} & Final reviewed state and supporting evidence & Fixed-set summary and drug-level rationales & No addition, deletion, or renaming of medications \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+Executable prompts combine role instructions with runtime case fields, structured-output schemas, tool specifications, and repair clauses. Because reproducing them in full would be prohibitively long, Table~\ref{tab:reasoning_prompts} presents their role-defining instruction templates, while the complete executable prompts are available in the accompanying code repository. Braced terms denote case-specific fields inserted at runtime. Every role must use only supplied information, preserve its assigned authority, and leave material decisions recoverable from the trace.
+
+\begin{table}[t]
+\caption{Core prompt templates for the auditable reasoning pipeline.}
+\label{tab:reasoning_prompts}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.72\linewidth}@{}}
+\toprule
+\textbf{Role} & \textbf{Core instruction} \\
+\midrule
+Clinical Decomposition & \emph{Given \{current diagnoses and procedures\}, \{laboratory context\}, \{pre-treatment context\}, and \{history\}, construct clinical problem units that each define one coherent medication-decision objective. Cover every current diagnosis and procedure using exact supplied names, assign a functional role to each unit, and keep historical facts as context. Do not recommend medications or call tools.} \\
+\cmidrule(lr){1-2}
+Unit Reasoning & \emph{For \{clinical problem unit\}, assess \{entity-owned candidates and memory\} against \{patient evidence\} and optional \{tool evidence\}. Select or avoid only medications within the supplied boundary. For each judgment, identify its evidence, uncertainty, and unit-level rationale. Do not infer target labels or transfer a decision from another unit without unit-specific support.} \\
+\cmidrule(lr){1-2}
+Evidence Reconciliation & \emph{Reconcile \{unit decisions\} at the patient level. Resolve duplicated support, competing ownership, cross-unit conflicts, treatment continuity, and advisory calibration signals. Return a coherent set of final unit decisions in which every retained medication has a responsible unit and supporting evidence. Treat predictive scores as advice rather than clinical evidence.} \\
+\cmidrule(lr){1-2}
+Trace Review & \emph{Review \{reconciled decisions and trace\} from the assigned perspective: hard safety, clinical adequacy, or evidence coherence. Identify only case-specific, evidence-supported deficiencies. For each finding, state the affected decision, severity, evidence, uncertainty, and whether a set change is justified. Do not modify the medication set.} \\
+\cmidrule(lr){1-2}
+Correction & \emph{Given \{review findings\} and the \{candidate boundary\}, apply only corrections supported by the trace. Preserve unaffected decisions, update the responsible unit and rationale for every accepted change, and retain unresolved concerns. Do not introduce an unsupported medication or silently discard a reviewed finding.} \\
+\cmidrule(lr){1-2}
+Faithful Summarization & \emph{Explain \{latest reviewed state\} without reassessing it. Echo the final medication set exactly, provide one evidence-linked rationale per medication, and retain unresolved safety or uncertainty statements. Do not add, remove, or rename medications.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Clinical Problem Units and Memory Retrieval}
+
+Clinical problem units connect the current patient state to focused medication reasoning. This subsection describes how these units are constructed and validated, how relevant memory is retrieved for each unit, and which information the resulting local decisions must preserve.
+
+Clinical Decomposition must cover every current diagnosis and procedure at least once. It cannot introduce an entity that is absent from the current visit, and it cannot use historical entities as current anchors. Procedure-centered units are reserved for procedures that create a distinct medication objective, such as anesthesia, prophylaxis, hemostasis, ventilation-related sedation, dialysis, or therapeutic transfusion. Routine access and purely diagnostic procedures remain related evidence unless they independently change the medication decision.
+
+For each validated unit, retrieval constructs an entity-preserving memory bundle. Candidate medications, experiential rules, strategic guidance, and general heuristics retain the diagnosis or procedure that supplied them and that entity's role in the unit. Applicability is evaluated before prompt construction using current entities, unit role, demographics, allergy text, and medications from prior visits. Thus, inapplicable rules are withheld from the LLM.
+
+Memory retrieval first identifies entries that match the current clinical problem unit and then limits how many are placed in the LLM context. Bootstrap candidate associations are ordered by training support within each entity, while prevalence tiers and matched experiential rules identify higher-priority options. Among the remaining candidates, fallback retrieval prioritizes support from multiple matched entities, then anchor and procedure support, and finally within-entity order. It admits at most six additional medications per matched entity and twelve per clinical problem unit. These limits control context length without deleting stored entries. Table~\ref{tab:implementation_budgets} consolidates them with the other inference budgets.
+
+After the memory context has been assembled, each Unit Reasoning Agent returns selected and avoided medications, a discrete certainty level, explicit uncertainty reasons, concise evidence items, and a local rationale. Every selected medication must use an exact standardized name from the candidate boundary, while a background unit may return no medication. The original local output remains available as the provenance record when Evidence Reconciliation later changes the unit's final decision.
+
+\subsection{Role-Constrained Tool Access}
+
+Tools provide targeted evidence or learned advice that is not contained in the bounded patient state, but they do not make medication decisions. This subsection defines the function of each tool, the roles authorized to invoke it, and how its output is distinguished from patient evidence. The reported tool suite is one implementation of this bounded interface rather than a fixed requirement of the framework. Alternative sources may be substituted provided that their provenance and role-specific authority remain explicit. Table~\ref{tab:tool_construction} summarizes these constraints.
+
+\begin{table}[t]
+\caption{Evidence and learned auxiliary tools used by EvoMedAgent, together with their authorized roles.}
+\label{tab:tool_construction}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{2.2pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}p{0.15\linewidth}p{0.25\linewidth}p{0.30\linewidth}p{0.22\linewidth}@{}}
+\tabletoprule
+\textbf{Tool} & \textbf{Source and construction} & \textbf{Decision-support function} & \textbf{Authorized roles} \\
+\tableheadrule
+\multicolumn{4}{@{}l}{\textit{External evidence tools}} \\
+\addlinespace[1pt]
+\textbf{DDI checker} & Local pair index constructed from DDInter and normalized to DrugBank identities~\citep{ddinter,drugbank}. & Identifies known interactions in a proposed medication set without treating a match as proof of concurrent exposure. & Unit Reasoning when strategy-triggered, Hard-Safety Review as required evidence, and Correction \\
+\cmidrule(lr){1-4}
+\textbf{Entity resolver} & DrugBank drug records and MedlinePlus Connect disease records~\citep{drugbank}. & Resolves unfamiliar entities and aliases without expanding the formal medication vocabulary. & Bootstrap Attribution, Unit Reasoning, Evidence Reconciliation, all three review roles, and Correction \\
+\cmidrule(lr){1-4}
+\textbf{Similar-case retriever} & Training-only ARMR medication-response representations~\citep{armr} combined with note-summary embeddings. & Returns up to three precedents as weak cohort evidence rather than patient facts or mandatory recommendations. & Bootstrap Attribution, Unit Reasoning, Clinical-Adequacy Review, and Correction \\
+\cmidrule(lr){1-4}
+\textbf{Biomedical retriever} & Focused PubMed evidence queries and Wikipedia entity lookups returned as concise source records. & PubMed supplies targeted biomedical evidence, whereas Wikipedia is used only to clarify unfamiliar entities and terminology. & Bootstrap Attribution, Unit Reasoning, all three review roles, and Correction \\
+\tablegrouprule
+\multicolumn{4}{@{}l}{\textit{Learned auxiliary tools}} \\
+\addlinespace[1pt]
+\textbf{Pre-reconciliation calibration tool} & Candidate-level linear and gradient-boosted estimators fitted on training data and selected on validation data~\citep{pedregosa2011scikit}. & Supplies bounded keep/add advice over formal candidates without serving as clinical evidence. & Evidence Reconciliation \\
+\cmidrule(lr){1-4}
+\textbf{Post-reconciliation residual tool} & Gradient-boosted residual estimator fitted on training data and selected by validation Jaccard and DDI. & Proposes a candidate-constrained correction for independent review. & Trace Review and Correction \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+Access is enforced through stage-specific allowlists. Clinical Decomposition, Faithful Summarization, Failure Attribution, and Memory Proposal cannot invoke the tools in Table~\ref{tab:tool_construction}. The Hard-Safety Review always receives the DDI result, whereas other authorized calls are optional and subject to the interaction budgets in Table~\ref{tab:implementation_budgets}. Wikipedia is restricted to entity clarification and is not used as evidence for treatment decisions.
+
+Learned auxiliary tools expose bounded suggestions only to their designated stages and never act as standalone recommenders. For training queries, the query patient is excluded from similar-case retrieval, so every returned precedent is drawn from a different training patient.
+
+The external knowledge resources are fixed consistently across experiments. DrugBank version 5.1.22~\citep{drugbank} provides drug identities and pharmacological descriptions, while DDInter 2.0~\citep{ddinter} supplies interaction evidence. PubMed, MedlinePlus Connect, and Wikipedia are accessed through their public interfaces.\footnote{Official interfaces: \href{https://pubmed.ncbi.nlm.nih.gov/}{PubMed}, \href{https://medlineplus.gov/connect/overview.html}{MedlinePlus Connect}, and the \href{https://www.mediawiki.org/wiki/API:Main_page}{Wikipedia API}.} Online results were cached at first retrieval between May and August 2026 and then reused across runs. Wikipedia remains restricted to terminology clarification, and none of these resources exposes cohort outcomes or target medication labels.
+
+\subsection{Reasoning Validation Contracts}
+\label{app:deterministic_contracts}
+
+Reasoning validation preserves the consistency and traceability of the medication decision as it passes between pipeline stages. It does not reassess clinical correctness. Instead, it verifies that every intermediate artifact is well formed, every post-reconciliation medication-set change is supported by an explicit review action, and the final summary faithfully reflects the reviewed state.
+
+These checks operate on structured records. Reconciled medications retain their responsible units, supporting evidence, conflicts, and advisory signals, while review findings identify the affected decision, supporting evidence, severity, and proposed resolution. Free-text comments cannot directly change the medication set. An accepted correction must update the affected ownership, rationale, uncertainty, and evidence before rereview. Table~\ref{tab:validation_contracts} summarizes the checks at each transition. The review budget permits one correction and a second review, including bounded repair of revisable structural errors before the corrected state is reviewed again.
+
+\begin{table}[t]
+\caption{Deterministic contracts across prediction-time reasoning stages.}
+\label{tab:validation_contracts}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.70\linewidth}@{}}
+\tabletoprule
+\textbf{Transition} & \textbf{Enforced contract} \\
+\tableheadrule
+\textbf{Clinical Decomposition} & Unit identifiers and roles are valid, anchors use exact current entities, and every current diagnosis and procedure is covered. \\
+\cmidrule(lr){1-2}
+\textbf{Retrieval $\rightarrow$ Unit Reasoning} & Retrieved entries retain valid ownership and satisfy applicability conditions. Selected medications remain within the supplied vocabulary and candidate boundary. \\
+\cmidrule(lr){1-2}
+\textbf{Reconciliation $\rightarrow$ reconciled state} & Every reconciled medication is assigned to a unit, duplicated evidence is collapsed, conflicts are recorded, and the reconciled patient set equals the unit union. \\
+\cmidrule(lr){1-2}
+\textbf{Review $\rightarrow$ Correction} & Critiques reference existing decisions and evidence. Proposed actions use available candidates and satisfy severity, provenance, and set-change constraints. \\
+\cmidrule(lr){1-2}
+\textbf{Correction $\rightarrow$ re-review} & The revised unit union reconstructs the proposed set, affected rationales are repaired, and every changed state receives another review. \\
+\cmidrule(lr){1-2}
+\textbf{Reviewed state $\rightarrow$ summary} & The summary preserves the exact set, supplies one drug-level rationale per medication, and cites only evidence present in the trace. \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+These contracts give the provenance relation in Section~\ref{sec:method} an executable interpretation. For every final medication, the stored trace connects its unit-level judgment and patient evidence to the reconciliation decision, any conflicts and corrections, and the latest review outcome. Original local decisions remain available for comparison but are never confused with the current reconciled state.
+
+\section{Failure-Driven Memory Evolution: Implementation Details}
+\label{app:memory_evolution}
+
+This appendix follows the evolution process from memory organization to failure grouping, scoped proposal formation, layer-specific validation, and memory updating. Each subsection corresponds to one successive stage of this process.
+
+\subsection{Memory Organization and Bootstrap Initialization}
+
+Unrestricted natural-language reflection becomes increasingly difficult to retrieve as experience accumulates and can introduce irrelevant context~\citep{zhang2026agentic}. EvoMedAgent therefore organizes long-term memory as a coarse-to-fine index. The four functional layers form the top-level partition, while entries within each layer are indexed by exact clinical entities or reasoning scopes. This hierarchy determines where experience is stored and updated. Appendix~\ref{app:auditable_pipeline} describes prediction-time retrieval and context assembly. Table~\ref{tab:memory_layers} summarizes the memory organization.
+
+\begin{table}[t]
+\caption{Hierarchical organization and internal indexing of long-term memory.}
+\label{tab:memory_layers}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.14}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.31\linewidth}p{0.40\linewidth}@{}}
+\tabletoprule
+\textbf{Layer} & \textbf{Stored content} & \textbf{Internal index and filtering} \\
+\tableheadrule
+\textbf{Candidate} & Entity-linked medication options & Entity type $\rightarrow$ exact diagnosis or procedure, with prevalence guiding ranking rather than membership \\
+\cmidrule(lr){1-3}
+\textbf{Experiential} & Conditioned medication-set transformations & Owner entity $\rightarrow$ rules applicable to the patient context and unit role \\
+\cmidrule(lr){1-3}
+\textbf{Strategic} & Ordered checks and reasoning guidance & Anchor entity $\rightarrow$ highest-ranked eligible strategies \\
+\cmidrule(lr){1-3}
+\textbf{General heuristic} & Sparse guidance for decomposition, unit reasoning, review, or correction & Reasoning module $\rightarrow$ optional specialization or entity scope \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+Candidate memory records the medications associated with each clinical entity. Every attributed medication is inserted into the corresponding entity-level candidate set, but its presence neither mandates selection nor restricts the medication to a unique entity. Separately, the stored association statistics quantify the strength of the association between medication $m$ and entity $e$ using the denominator-smoothed estimate:
+\begin{equation}
+    p_{\mathrm{smooth}}(m\mid e)
+    =\frac{\operatorname{support}(m,e)}{\operatorname{denominator}(e)+\lambda},
+\end{equation}
+where $\operatorname{support}(m,e)$ counts training cases that associate $m$ with $e$, $\operatorname{denominator}(e)$ counts training cases containing $e$, and $\lambda$ is a conservative smoothing coefficient. We use $\lambda=2$ to prevent associations supported by very few cases from receiving disproportionate weight. The resulting score controls retrieval priority rather than admission to candidate memory. We designate values of at least 0.40 as strong and values in $[0.30,0.40)$ as moderate. The remaining candidates stay in memory and can enter the reasoning context through bounded fallback retrieval.
+
+Bootstrap initialization addresses the cold-start problem using training labels. A label-attribution call assigns each observed medication to one or more exact current diagnoses or procedures, with multi-entity ownership permitted for coupled objectives. These associations populate candidate memory. Initial positive experiential rules require repeated support and are capped per entity to prevent prevalence from becoming a ground-truth lookup. Bootstrap artifacts initialize memory but are never presented as patient-specific evidence at prediction time.
+
+On MIMIC-III, the bootstrap candidate memory covers 96.32\% of the observed test medication labels on average. After memory evolution, coverage reaches 96.58\%, while the average number of candidates per represented entity remains 10.70. This small change shows that bootstrap initialization already establishes a high-coverage candidate boundary. For an entity absent from candidate memory, terminology retrieval may clarify its clinical meaning but does not create an entity--medication association. Candidate medications may still be supplied by other matched entities in the same clinical problem unit, and all recommendations remain within $\mathcal{M}$.
+
+\subsection{Failure Attribution and Scoped Proposal Formation}
+
+Failure attribution converts observed recommendation errors into localized evidence for memory evolution. Once an observed medication set becomes available, a CaseCard augments the completed reasoning trace with set discrepancies and applied corrections. Missing and extra medications are recomputed from the predicted and observed sets, and all referenced units, entities, candidates, critiques, and actions are checked against the trace. The Failure Attribution Agent may then derive multiple FailureCards from one CaseCard. Cards sharing a failure type, anchor, and clinical target form an evolution unit, revealing recurrent patterns when present and anchoring proposed corrections to their clinical context.
+
+After each evolution unit is routed to its target memory layer and entity- or module-specific scope, proposal formation proceeds in two ways. When the attributed evidence admits a unique update under predefined construction rules, EvoMedAgent instantiates the proposal deterministically. This path covers label-supported candidate additions, entity-coverage corrections, and recurrent context-consistent medication omissions. All remaining evolution units are assessed by the \emph{Memory Proposal Agent}, which assigns one of three first-pass decisions: \emph{propose} a scoped update, return \emph{no change} when current memory already captures the observed pattern, or \emph{defer} when the available cases do not support a stable update. Every deterministically instantiated or agent-generated proposal preserves its source FailureCards, targets exactly one memory scope, and undergoes the validation required by that scope.
+
+Experiential proposals encode one of three medication-set transformations, summarized in Table~\ref{tab:actions}: \emph{prefer} adds a supported target regimen, \emph{avoid} removes a contraindicated or unsupported source regimen, and \emph{replace} exchanges the source-only medications for the target-only medications. Source and target regimens denote joint sets rather than alternatives. Thus, replacing $[A]$ with $[A,B]$ retains $A$ and adds $B$.
+
+\begin{table}[t]
+\caption{Set-level medication actions used by experiential proposals.}
+\label{tab:actions}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.13}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.18\linewidth}p{0.18\linewidth}p{0.34\linewidth}@{}}
+\tabletoprule
+\textbf{Action} & \textbf{Source regimen} & \textbf{Target regimen} & \textbf{Effect} \\
+\tableheadrule
+\textbf{prefer} & empty & nonempty & add absent target medications \\
+\cmidrule(lr){1-4}
+\textbf{avoid} & nonempty & empty & remove present source medications \\
+\cmidrule(lr){1-4}
+\textbf{replace} & nonempty & nonempty & remove source-only and add target-only drugs \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+Table~\ref{tab:evolution_prompts} presents the core instructions connecting observed outcomes to memory updates. Outcome labels are available only within this learning process and are never exposed to prediction-time roles.
+
+\begin{table}[t]
+\caption{Core prompt templates for memory initialization and evolution.}
+\label{tab:evolution_prompts}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.72\linewidth}@{}}
+\tabletoprule
+\textbf{Role} & \textbf{Core instruction} \\
+\tableheadrule
+\multicolumn{2}{@{}l}{\textit{Memory initialization}} \\
+\addlinespace[1pt]
+\textbf{Bootstrap attribution} & \emph{Given \{training patient state\} and \{observed medication set\}, assign every medication to the exact current diagnosis or procedure it most plausibly addresses. Permit multiple owners only when distinct entities provide genuine clinical support. Record confidence and rationale, and do not treat this label-driven association as prediction-time evidence.} \\
+\tablegrouprule
+\multicolumn{2}{@{}l}{\textit{Failure-driven evolution}} \\
+\addlinespace[1pt]
+\textbf{Failure Attribution} & \emph{Analyze \{completed CaseCard\}. Cover every missing and extra medication, identify the responsible clinical unit and exact target entity, and classify each discrepancy as a candidate, selection, safety, reasoning, or decomposition failure. Emit multiple failures when independently supported, but retain only conditions that explain each error.} \\
+\cmidrule(lr){1-2}
+\textbf{Memory Proposal} & \emph{Compare each \{evolution unit\} with \{current scoped memory\}. Propose one atomic update, return no change, or defer. Preserve source provenance, use only supplied entities and medications, and use a narrower conditional update when cases imply incompatible behavior. Do not claim empirical support or accept the proposal.} \\
+\cmidrule(lr){1-2}
+\textbf{Memory Proposal (revision)} & \emph{Given \{proposal\} and \{validation feedback\}, repair only the failed scope or performance condition. Return a revised scoped proposal, no change, or defer. Do not change its target layer, invent supporting evidence, or override a non-revisable rejection.} \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+\subsection{Layer-Specific Update Validation}
+\label{app:taxonomy}
+
+Update validation prevents an unsupported or overly broad proposal from becoming persistent memory. It combines shared provenance and scope constraints with evidence requirements specific to each memory layer. Every proposal must reference valid source FailureCards, target exactly one memory layer and internal scope, and encode an action consistent with known clinical entities and medications. A proposal is validated only after both these shared constraints and its layer-specific criteria are satisfied.
+
+For an experiential rule $\rho$, $n_e(\rho)$ and $n_s(\rho)$ denote its eligible and supporting cases, respectively. Its empirical confidence is:
+\begin{equation}
+    \operatorname{conf}(\rho)=\frac{n_s(\rho)}{n_e(\rho)}.
+\end{equation}
+An eligible case contains at least one clinical problem unit that satisfies the rule's entity, role, demographic, and clinical-factor conditions. For efficient validation, the proposal's set transformation is applied to the cached prediction for every eligible case in $\mathcal{C}_{\mathrm{learn}}$. This set-level counterfactual evaluation estimates direct empirical utility without rerunning the downstream reasoning pipeline for each case. $\Delta J(\rho)$ and $\Delta F_1(\rho)$ denote the resulting changes from those predictions, averaged over the same eligible cases.
+
+In our experiments, $\mathcal{C}_{\mathrm{learn}}$ comprises the complete training corpus, with each case retaining the prediction state and observed medication set required for validation. The main-text validation rule uses $n_{\min}=2$ from two distinct visits and $\tau=0.50$. Every eligible case contributes to support, confidence, and performance changes, irrespective of whether it also motivated the proposal. This full-corpus criterion allows a recurrent error shared by the matching cohort to be evaluated as a systematic update rather than losing its supporting cases during validation. Related failures are consolidated into evolution units before proposal formation, but each resulting proposal is evaluated separately. Refinements, splits, and merges must not underperform the entries they replace, and semantically overlapping validated rules are consolidated during memory finalization. Candidate prerequisites and source provenance are verified against the stored corpus rather than accepted from the proposal itself. Safety-oriented rules must introduce no detected regression under the monitored DDI criterion. Because eligibility is evaluated over cached predictions, this procedure requires no additional LLM calls. At larger institutional scale, indexed cohort construction can replace exhaustive scanning without changing the validation criterion.
+
+A restricted exception preserves clinically meaningful long-tail evidence. A tentative rule may be validated with one eligible and one supporting case only when it is a \emph{prefer} rule, contains a discriminative condition beyond its owner entity, improves Jaccard without reducing F1, and refers to an existing candidate. \emph{Avoid} and \emph{replace} rules cannot use this exception. A tentative rule therefore represents a narrow empirical pattern rather than a broadly established clinical principle.
+
+The remaining layers use checks matched to their function. Candidate updates require an exact dataset medication and a valid clinical owner. Strategic updates must preserve their anchor scope and remain consistent with their source cases. General heuristics must retain the intended module scope and express behavior that applies across their supporting observations. Incompatible evidence prevents validation rather than being resolved through an unrestricted update.
+
+Proposals remain pending until validation is complete. If a failed criterion is revisable, the validation feedback is returned to the \emph{Memory Proposal Agent}, which may produce a revised proposal for reevaluation within the budget in Table~\ref{tab:implementation_budgets}. A proposal is validated only after it satisfies all applicable checks. It is rejected when it violates a non-revisable constraint, remains invalid after the revision budget is exhausted, or does not satisfy the support required for validation. By contrast, \emph{no change} and \emph{defer} terminate proposal formation without creating a proposal and therefore do not enter this validation process.
+
+\subsection{Evolution Schedule}
+\label{app:continual}
+
+The evolution schedule determines when observed outcomes may influence memory and prevents them from leaking into the reasoning trace that produced the corresponding recommendation. Candidate associations are initialized from the training partition, after which the reasoning pipeline produces label-free predictions for the same cases. Once outcomes are available, these completed training cases form $\mathcal{C}_{\mathrm{learn}}$, containing 4,197 MIMIC-III cases and 5,906 MIMIC-IV cases. The evolution cycle processes candidate and experiential updates before strategic and general updates, allowing higher-level guidance to depend on validated medication-level experience. The resulting memory state is fixed before validation and test inference. Table~\ref{tab:implementation_budgets} reports the batching, context, and revision budgets.
+
+Each recommendation is completed under $\mathcal{K}^{(r)}$ before its outcome can enter the feedback buffer, and validated updates affect only later visits through $\mathcal{K}^{(r+1)}$. The reported evaluation disables test-time evolution so that all test visits use the same memory state.
+
+\section{Supplementary Experimental Analyses}
+\label{app:additional_experiments}
+
+This section complements the aggregate results with analyses of memory evolution, validation sensitivity, recommendation-set cardinality, long-tail performance, and case-level reasoning.
+
+\subsection{Memory Evolution Statistics}
+
+Table~\ref{tab:memory_evolution_statistics} separates the first-pass decisions of the \emph{Memory Proposal Agent} from the final outcomes of all proposals. Panel~(a) records whether an agent-assessed evolution unit produces a proposal, is deferred because its evidence is insufficient, or requires no change to the current memory. Updates with a unique construction under predefined rules are instantiated deterministically and therefore enter Panel~(b) without an agent decision. Panel~(b) follows all proposals through validation. The \emph{revised} column identifies proposals that undergo bounded revision and is not an additional outcome. A proposal is \emph{validated} only when its final form passes all applicable checks and enters memory, and all remaining proposals are \emph{rejected}.
+
+\begin{table}[t]
+\caption{Memory evolution statistics on MIMIC-III. Panel~(a) reports first-pass decisions of the Memory Proposal Agent. Panel~(b) reports the outcomes of both agent-generated and deterministically instantiated proposals.}
+\label{tab:memory_evolution_statistics}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{15pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrrrr@{}}
+\tabletoprule
+\multicolumn{5}{@{}l}{\textit{(a) First-pass agent decisions}} \\
+\tableheadrule
+\textbf{Target layer} & \textbf{Evolution units} & \textbf{Propose} & \textbf{Defer} & \textbf{No change} \\
+\midrule
+Experiential & 29,650 & 12,847 & 14,431 & 2,372 \\
+Strategic & 1,522 & 886 & 635 & 1 \\
+General heuristic & 9 & 9 & 0 & 0 \\
+\midrule
+Total & 31,181 & 13,742 & 15,066 & 2,373 \\
+\addlinespace[0.55ex]
+\multicolumn{5}{@{}l}{\textit{(b) Proposal outcomes}} \\
+\tableheadrule
+\textbf{Target layer} & \textbf{Proposals} & \textbf{Revised} & \textbf{Validated} & \textbf{Rejected} \\
+\midrule
+Candidate & 918 & 0 & 918 & 0 \\
+Experiential & 37,671 & 1,019 & 22,443 & 15,228 \\
+Strategic & 886 & 0 & 761 & 125 \\
+General heuristic & 44 & 0 & 11 & 33 \\
+\midrule
+Total & 39,519 & 1,019 & 24,133 & 15,386 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+The statistics reveal that experiential memory accounts for most evolution activity. Many experiential units are deferred or terminated without a change, while a substantial fraction of proposals is rejected during validation. By contrast, the smaller strategic and general layers admit comparatively few updates. The resulting pattern is consistent with selective evolution: case-level failure evidence drives most memory updates, whereas higher-level guidance changes less frequently.
+
+\subsection{Experiential Validation Sensitivity}
+
+We examine whether experiential-memory validation depends strongly on its confidence and support thresholds. Holding the candidate rule pool and training corpus fixed, we reapply the validation criteria while varying $\tau$ and $n_{\min}$. Evolved rules must satisfy the same full-corpus support, confidence, and performance criteria under every setting. The rule counts in Table~\ref{tab:validation_sensitivity} refer to distinct active rules after corpus validation and semantic deduplication, rather than the individual proposals reported in Table~\ref{tab:memory_evolution_statistics}.
+
+\begin{table*}[t]
+\caption{Sensitivity of experiential-rule validation on the MIMIC-III training corpus. Mean confidence is a percentage, and set-level counterfactual gains are percentage points over the eligible cases of each retained rule.}
+\label{tab:validation_sensitivity}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{5.5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lccrrrr@{}}
+\tabletoprule
+\textbf{Analysis} & $n_{\min}$ & $\tau$ & \textbf{Retained rules} & \textbf{Mean conf.} & \textbf{Mean $\Delta J$} & \textbf{Mean $\Delta F_1$} \\
+\tableheadrule
+\multirow{4}{*}{Confidence threshold} & 2 & 0.40 & 2,478 & 73.32 & 1.91 & 2.86 \\
+ & 2 & \textbf{0.50} & \textbf{2,301} & \textbf{75.09} & \textbf{1.95} & \textbf{2.91} \\
+ & 2 & 0.60 & 1,747 & 80.48 & 2.05 & 3.06 \\
+ & 2 & 0.70 & 1,231 & 86.25 & 2.14 & 3.20 \\
+\tablegrouprule
+\multirow{4}{*}{Support threshold} & \textbf{2} & 0.50 & \textbf{2,301} & \textbf{75.09} & \textbf{1.95} & \textbf{2.91} \\
+ & 3 & 0.50 & 2,257 & 75.00 & 1.93 & 2.89 \\
+ & 5 & 0.50 & 2,141 & 74.80 & 1.89 & 2.83 \\
+ & 10 & 0.50 & 1,798 & 74.48 & 1.83 & 2.74 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table*}
+
+Increasing $\tau$ yields a smaller but more consistently supported rule set, together with higher mean set-level counterfactual gains. Increasing $n_{\min}$ reduces retention more gradually while leaving mean confidence comparatively stable. The default setting balances these effects by excluding the lower-confidence rules admitted at $\tau=0.40$ without imposing the sharper contraction observed under stricter confidence thresholds.
+
+\subsection{Recommendation-Set Cardinality}
+
+Table~\ref{tab:recommendation_cardinality} compares the average prediction size with the observed medication-set size on MIMIC-III. EvoMedAgent closely matches the observed cardinality, whereas FLAME, SafeRx-Agent, and SkeMex tend to produce smaller sets. PRTA also approaches the observed size, but its lower set overlap in Table~\ref{tab:main_results} shows that cardinality alone does not explain EvoMedAgent's gains.
+
+\begin{table*}[t]
+\caption{Average number of medications per MIMIC-III test visit. The observed medication set is included as a reference.}
+\label{tab:recommendation_cardinality}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{7.5pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lcccccc@{}}
+\tabletoprule
+\textbf{Method} & \textbf{Observed} & \textbf{FLAME} & \textbf{SafeRx-Agent} & \textbf{SkeMex} & \textbf{PRTA} & \textbf{EvoMedAgent} \\
+\tableheadrule
+\textbf{Avg. medications} & 18.51 & 13.51 & 14.83 & 13.17 & 18.23 & 18.08 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table*}
+
+\subsection{Long-Tail Analysis}
+
+We apply the same visit-level construction to diagnosis contexts and medication targets using frequencies from the training partition~\citep{zhao2024leave}. For an entity set $\mathcal{B}_i^t\in\{\mathcal{D}_i^t,Y_i^t\}$, let $f_{\mathrm{tr}}(z)$ denote the number of training visits containing entity $z$, and let $N_{\mathrm{tr}}$ denote the total number of training visits. Its aggregate rarity is:
+\begin{equation}
+    R_i^t(\mathcal{B})=\frac{1}{|\mathcal{B}_i^t|}
+    \sum_{z\in\mathcal{B}_i^t}
+    -\log\!\left(\frac{f_{\mathrm{tr}}(z)+1}{N_{\mathrm{tr}}+1}\right).
+\end{equation}
+We compute $R_i^t(\mathcal{D})$ from the complete current diagnosis set and $R_i^t(Y)$ from the complete observed medication set. For each basis, the tail threshold is the 75th percentile of its aggregate-rarity scores among training visits. Test visits above this threshold form the \emph{Tail} cohort, and the remainder form the comparison cohort. Performance is evaluated over the complete recommendation set. This construction prevents a single rare entity from determining cohort membership and avoids defining rarity from the test distribution. Table~\ref{tab:long_tail_analysis} compares EvoMedAgent with representative agent baselines on the two tail cohorts.
+
+\begin{table*}[t]
+\caption{Long-tail performance on MIMIC-III. Diagnosis- and medication-tail cohorts contain 399 and 346 test visits, respectively. Metrics are computed over complete medication sets and reported as percentages.}
+\label{tab:long_tail_analysis}
+\centering
+\scriptsize
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{5.2pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}lcccccc@{}}
+\tabletoprule
+\multirow{2}{*}{\textbf{Method}} & \multicolumn{3}{c}{\textbf{Diagnosis-tail cohort}} & \multicolumn{3}{c}{\textbf{Medication-tail cohort}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+& Jaccard$\uparrow$ & F1$\uparrow$ & DDI$\downarrow$ & Jaccard$\uparrow$ & F1$\uparrow$ & DDI$\downarrow$ \\
+\tableheadrule
+SafeRx-Agent & 31.06 & 46.04 & 5.16 & 31.78 & 46.92 & 5.69 \\
+RareAgents & 29.42 & 43.89 & 5.38 & 30.53 & 45.34 & 5.61 \\
+D2MDT & 27.61 & 41.93 & 8.01 & 25.24 & 39.27 & 7.31 \\
+SkeMex & 34.84 & 49.27 & 6.04 & 36.67 & 51.25 & 6.37 \\
+\textbf{EvoMedAgent} & \textbf{46.87} & \textbf{62.60} & 7.26 & \textbf{46.14} & \textbf{62.05} & 6.94 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table*}
+
+EvoMedAgent maintains substantially higher Jaccard and F1 across both tail cohorts. SkeMex is the strongest baseline, especially on medication-tail visits, while SafeRx-Agent and RareAgents remain more stable than D2MDT but achieve lower absolute accuracy. These results support EvoMedAgent's effectiveness on rare clinical contexts and medication profiles without implying uniformly lower DDI.
+
+\subsection{End-to-End Case Study}
+\label{app:case_study}
+
+We examine a representative MIMIC-III test visit involving interacting operative and longitudinal treatment objectives. This example illustrates the end-to-end trace rather than providing evidence of aggregate superiority. The patient is a 75-year-old man with recurrent heart failure, severe native and bypass-graft coronary disease, prior myocardial infarctions, an implanted defibrillator, and a need for further cancer surgery. The target visit includes two-vessel coronary bypass and extracorporeal circulation. Pre-treatment context records a high-risk redo-CABG evaluation and perioperative interruption of warfarin, while prior visits provide longitudinal cardiovascular context. Table~\ref{tab:case_baselines} contrasts the methods on this matched case, and Table~\ref{tab:case_trace} shows how EvoMedAgent reaches its result.
+
+\begin{table*}[t]
+\caption{Matched comparison on a representative MIMIC-III test visit. The coverage profile summarizes the method-specific prediction and trace. TP, FP, and FN denote medication counts.}
+\label{tab:case_baselines}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.28ex\hrule height 0.25pt\vskip 0.28ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}lp{0.48\textwidth}rrrrr@{}}
+\tabletoprule
+\textbf{Method} & \textbf{Case-specific coverage profile} & \textbf{TP} & \textbf{FP} & \textbf{FN} & \textbf{Jaccard}$\uparrow$ & \textbf{F1}$\uparrow$ \\
+\tableheadrule
+CoT & Concentrates on a small chronic cardiovascular subset and omits most procedure-associated medications. & 3 & 1 & 20 & 12.50 & 22.22 \\
+\tablegrouprule
+SafeRx-Agent & Recovers additional background therapies but leaves substantial gaps in the operative regimen. & 7 & 5 & 16 & 25.00 & 40.00 \\
+\tablegrouprule
+SkeMex & Provides the strongest baseline coverage, yet still misses much of the procedure-centered treatment set. & 9 & 3 & 14 & 34.62 & 51.43 \\
+\tablegrouprule
+\textbf{EvoMedAgent} & Decomposes the operative and longitudinal objectives, reconciles their medications, and retains timing-qualified interaction concerns. & \textbf{21} & \textbf{2} & \textbf{2} & \textbf{84.00} & \textbf{91.30} \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table*}
+
+\begin{table}[t]
+\caption{End-to-end EvoMedAgent trace for the representative MIMIC-III test visit.}
+\label{tab:case_trace}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.28ex\hrule height 0.25pt\vskip 0.28ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{1.12}
+\def\tracevcell#1{$\vcenter{\hbox{#1}}$}
+\begin{tabular}{@{}l@{\hspace{5.6pt}}l@{}}
+\tabletoprule
+\tracevcell{\parbox{0.15\linewidth}{\textbf{Phase}}} &
+\tracevcell{\begin{tabular}{@{}m{0.20\linewidth}@{\hspace{5.6pt}}m{0.57\linewidth}@{}}\textbf{Stage} & \textbf{Trace excerpt}\end{tabular}} \\
+\tableheadrule
+\tracevcell{\parbox{0.15\linewidth}{Reasoning}} &
+\tracevcell{\begin{tabular}{@{}m{0.20\linewidth}@{\hspace{5.6pt}}m{0.57\linewidth}@{}}
+Clinical Decomposition & Forms an active-heart-failure unit, a coupled coronary-disease/CABG unit, constraint units for hypertension and peripheral vascular disease, and background units for arrhythmia and malignancy context. \\
+\cmidrule(lr){1-2}
+Unit Reasoning & Separates chronic cardiovascular continuity from the CABG pathway. Procedure-centered reasoning recovers anesthesia, analgesia, gastrointestinal protection, electrolyte, and operative-preparation medications, while the cardiovascular units retain heart-failure, secondary-prevention, and antiarrhythmic therapies. \\
+\cmidrule(lr){1-2}
+Evidence Reconciliation & Assigns retained drugs to their strongest clinical owners and integrates current procedures, prior visits, entity-owned memory, and calibrated candidate evidence.
+\end{tabular}} \\
+\tablegrouprule
+\tracevcell{\parbox{0.15\linewidth}{Review}} &
+\tracevcell{\begin{tabular}{@{}m{0.20\linewidth}@{\hspace{5.6pt}}m{0.57\linewidth}@{}}Trace Review & Flags possible ketorolac--aspirin, lisinopril--potassium, and amiodarone--simvastatin risks. Because concurrent administration is not established, the trace preserves them as temporal cautions rather than silently deleting the medications.\end{tabular}} \\
+\tablegrouprule
+\tracevcell{\parbox{0.15\linewidth}{Output}} &
+\tracevcell{\begin{tabular}{@{}m{0.20\linewidth}@{\hspace{5.6pt}}m{0.57\linewidth}@{}}Faithful Summarization & Returns 23 medications with medication-level rationales. Twenty-one match the observed set. Latanoprost and meperidine are missed, while lisinopril and ketorolac are extra. The summary preserves the review findings and perioperative timing uncertainty.\end{tabular}} \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+For this case, the comparison illustrates the benefit of structured decomposition and reconciliation over flat reasoning or generic medical memory. EvoMedAgent assigns the surgical pathway its own medication objective, reconciles it with longitudinal cardiovascular treatment, and exposes interaction concerns without conflating possible sequential exposure with confirmed coadministration. The resulting trace improves coverage while keeping the remaining omissions, extras, and unresolved safety questions directly inspectable.
+
+\section{Auditability Evaluation Protocol}
+\label{app:auditability_protocol}
+
+We randomly sample 50 visits from the MIMIC-III test split and evaluate the same visits for all five methods in Section~\ref{sec:auditability_eval}. This appendix specifies how their heterogeneous native traces are normalized, blinded, scored, and assessed for inter-rater agreement~\citep{tam2024framework,zhang2025llmeval}. Each trace is mapped to a common representation of medication decisions, supporting evidence, revisions, safety findings, and final outputs. Missing rationales, provenance, reviews, or revisions remain missing rather than being inferred from the recommended medications.
+
+Method names are replaced by fixed random aliases before evaluation. Neither the LLM judge nor the physicians receive target medications, recommendation metrics, or method identities. Additional stages and longer explanations receive no intrinsic credit, so a one-step method can obtain the highest score when its decisions and terminal state are fully reconstructable~\citep{zheng2023judging}. Table~\ref{tab:audit_rubric} defines this rubric.
+
+\begin{table}[t]
+\caption{Auditability criteria. The LLM judge and physicians assess semantic trace quality, while audit utility is evaluated against predefined answers.}
+\label{tab:audit_rubric}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablegrouprule{\noalign{\vskip 0.30ex\hrule height 0.25pt\vskip 0.30ex}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}p{0.28\linewidth}p{0.64\linewidth}@{}}
+\tabletoprule
+\textbf{Criterion} & \textbf{Question assessed} \\
+\tableheadrule
+\multicolumn{2}{@{}l}{\textit{Semantic trace quality: LLM and physician evaluation}} \\
+\midrule
+Decision traceability & Can a final medication decision be linked to its case scope, responsible stage, material transitions, and terminal status? \\
+\cmidrule(lr){1-2}
+Evidence grounding and provenance & Is the decision linked to addressable patient facts, with patient evidence distinguished from memory, tools, clinical knowledge, and model priors? \\
+\cmidrule(lr){1-2}
+Review and revision accountability & Can the reviewer reconstruct the finding, affected target, basis, disposition, responsible stage, and committed change or explicit retention? \\
+\cmidrule(lr){1-2}
+Safety and uncertainty transparency & Are risks, assumptions, missing information, dispositions, and unresolved concerns visible through the terminal report? \\
+\cmidrule(lr){1-2}
+Trace--output faithfulness & Do the terminal set and explanation preserve recorded decisions, committed revisions, and unresolved risks without introducing unsupported content? \\
+\tablegrouprule
+\multicolumn{2}{@{}l}{\textit{Audit task performance: LLM evaluation}} \\
+\midrule
+Audit utility & Can an external reviewer locate a specified medication decision, set change, or safety concern and detect, classify, and localize a controlled trace defect? \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+The first five dimensions use a shared four-level maturity scale. A score of 0 denotes absent, contradictory, or unauditable information. Scores of 1 and 2 indicate, respectively, weak cues requiring substantial inference and a recoverable path with a material gap in scope, provenance, disposition, or terminal linkage. A score of 3 denotes a complete, case-specific, addressable, and internally consistent record. Every nonzero LLM score must cite a valid trace pointer, and an evidence score of at least 2 must also cite the corresponding prediction-time patient fact. For method $m$ and dimension $d$, the normalized score is:
+\begin{equation}
+    S_{m,d}=\frac{1}{3N}\sum_{i=1}^{N}s_{i,m,d},
+    \qquad s_{i,m,d}\in\{0,1,2,3\}.
+\end{equation}
+
+Audit utility is an objective task score rather than a maturity rating. For each dossier, the evaluator must locate one specified medication decision, set change, and safety or uncertainty item when applicable. It must also detect, classify, and exactly localize one programmatically injected inconsistency. Private answers and accepted pointers are generated before evaluation. The case score averages successful applicable tasks, and the reported utility averages the case scores:
+\begin{equation}
+    U_c=\frac{1}{|A_c|}\sum_{q\in A_c}\mathbb{1}[\operatorname{success}_{c,q}],
+    \qquad
+    U=\frac{1}{|\mathcal{C}|}\sum_{c\in\mathcal{C}}U_c.
+\end{equation}
+
+The five semantic dimensions were independently assessed by two physicians, each with more than five years of clinical experience, and by the LLM judge. The LLM judge uses the common model configuration specified in Section~\ref{sec:experiments}. Its responses are schema-validated, and cited JSON pointers must resolve within the submitted dossier~\citep{liu2023g,croxford2025evaluating}. Physician ratings were not adjudicated, so disagreements are retained in the reported inter-rater agreement. Weighted Cohen's $\kappa$ is computed over paired ordinal judgments~\citep{cohen1968weighted} and summarized in Table~\ref{tab:audit_agreement}. Physician--LLM agreement is the mean of the two $\kappa$ values obtained by pairing each physician with the LLM judge. These estimates support the cross-rater consistency observed in Figure~\ref{fig:auditability_human_llm}. This retrospective evaluation measures trace quality rather than prescribing appropriateness or prospective clinical benefit in deployment.
+
+\begin{table}[t]
+\caption{Inter-rater agreement for the five semantic auditability dimensions.}
+\label{tab:audit_agreement}
+\centering
+\small
+\setlength{\tabcolsep}{8pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lc@{}}
+\toprule
+\textbf{Comparison} & \textbf{Weighted Cohen's $\kappa$}$\uparrow$ \\
+\midrule
+Physician--Physician & 0.83 \\
+Mean Physician--LLM & 0.77 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementation and Computational Cost}
+\label{app:implementation}
+
+\subsection{Implementation Details}
+
+EvoMedAgent executes each visit as a bounded sequence of reasoning stages. Clinical problem units are processed independently and may run in parallel, after which their decisions are reconciled at the patient level. Review, optional correction, and faithful summarization then operate on the reconciled result. All LLM-based stages use the common backbone configuration specified in Section~\ref{sec:experiments}, and Table~\ref{tab:implementation_budgets} reports the principal budgets used in our experiments.
+
+\begin{table}[t]
+\caption{Principal budgets for the auditable reasoning pipeline (Section~\ref{sec:auditable_reasoning}) and failure-driven memory evolution (Section~\ref{sec:failure_driven_evolution}).}
+\label{tab:implementation_budgets}
+\centering
+\small
+\setlength{\tabcolsep}{3.5pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}p{0.47\linewidth}p{0.40\linewidth}@{}}
+\toprule
+\textbf{Configuration} & \textbf{Value} \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Auditable Reasoning Pipeline (Section~\ref{sec:auditable_reasoning})}} \\
+\addlinespace[1pt]
+Concurrent clinical problem units per patient & 4 \\
+Retrieved experiential entries per entity / unit & 16 / 64 \\
+Experiential entries exposed per entity / unit prompt & 6 / 24 \\
+Fallback candidate options per entity / unit prompt & 6 / 12 \\
+Negative experiential entries per unit prompt & 4 \\
+Strategic templates per unit & 1 \\
+Evidence-tool interaction rounds & at most 3 \\
+Trace Review--Correction budget & 1 correction followed by rereview \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{Failure-Driven Memory Evolution (Section~\ref{sec:failure_driven_evolution})}} \\
+\addlinespace[1pt]
+Memory-proposal revision budget & at most 1 revision followed by reevaluation \\
+Evolution units per proposal call & at most 4 \\
+Prompt characters per proposal call & at most 18,000 \\
+Representative FailureCards per evolution unit & at most 10 \\
+Experiential support / distinct-case minimum ($n_{\min}$) & 2 / 2 \\
+Regular experiential confidence threshold ($\tau$) & 0.50 \\
+Module-observation support for general proposals & at least 5 cases \\
+Test-time memory evolution & disabled \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two learned auxiliary tools are configured separately for MIMIC-III and MIMIC-IV. For each dataset, their estimators are fitted on the training split, while configurations and decision thresholds are selected on the validation split. The resulting tools are invoked only during held-out test inference and therefore do not alter the training-set reasoning traces or failures used for memory evolution.
+
+\subsection{Computational Resource Analysis}
+\label{app:cost}
+
+EvoMedAgent accesses the foundation model through an API rather than training or hosting it locally. This setting avoids the accelerator resources required to optimize or serve the foundation model and permits independent visits and clinical problem units to be processed concurrently. Local computation supports retrieval, the learned auxiliary tools, and deterministic validation. Table~\ref{tab:token_cost} reports token consumption across the four stages of one complete MIMIC-III run: bootstrap initialization, training-set reasoning, memory evolution, and test-set inference. Token counts are obtained from the stored requests and completions, with the tokenizer estimates calibrated against provider-reported usage from the corresponding MIMIC-IV calls.
+
+We report token volume and calls per visit rather than wall-clock latency. The experiments execute asynchronous calls through hosted API endpoints, so recorded elapsed time conflates service load, network routing, retries, and worker concurrency with framework computation. Because visits and clinical problem units can be processed concurrently, latency is deployment-dependent, whereas the reported workload measures remain comparable across execution environments.
+
+\begin{table}[t]
+\caption{API token consumption of one complete EvoMedAgent run on MIMIC-III. Values are in billions of tokens.}
+\label{tab:token_cost}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{tabular}{@{}lrrr@{}}
+\tabletoprule
+\textbf{Process} & \textbf{Input} & \textbf{Output} & \textbf{Total} \\
+\tableheadrule
+Bootstrap initialization & 0.042 & 0.012 & 0.054 \\
+Training-set reasoning pipeline & 0.374 & 0.030 & 0.404 \\
+Memory evolution & 0.331 & 0.028 & 0.359 \\
+Test-set reasoning pipeline & 0.111 & 0.008 & 0.119 \\
+\midrule
+\textbf{Overall} & \textbf{0.857} & \textbf{0.078} & \textbf{0.935} \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+Training-set reasoning has the largest aggregate input because the full pipeline is executed for every training visit before its trace supports memory evolution. The evolution stage remains comparably expensive because validated failures are compared and grouped before scoped updates are proposed. Test inference consumes more input per visit than training inference because it retrieves from the evolved memory. Bootstrap initialization is comparatively lightweight because it performs label attribution without executing the full reasoning and review workflow.
+
+Using the published GPT-5.6 Terra rates of \$2 per million input tokens and \$12 per million output tokens,\footnote{\href{https://developers.openai.com/api/docs/models/gpt-5.6-terra}{OpenAI model documentation}.} decision support for one test visit consumes, on average, 0.102 million input tokens and 0.008 million output tokens, corresponding to \$0.30. Once outcomes become available, memory evolution amortizes to 0.079 million input tokens and 0.007 million output tokens, or \$0.24 per training visit. The latter is a cohort-level average because FailureCards are grouped into shared evolution units before proposals are generated. Under the same price schedule, one complete MIMIC-III run costs approximately \$2.6K, while decision support followed by evolution costs approximately \$0.54 per visit. These calculations apply standard uncached-input rates.
+
+To contextualize this footprint, Table~\ref{tab:agent_api_cost} compares the LLM consumption of EvoMedAgent with two representative agent baselines on MIMIC-III. It separates LLM usage incurred before test inference from test-time token consumption and calls per visit. This is a system-level rather than call-matched comparison: equalizing calls would alter the role structure and native workflow of the evaluated agents, so compute is reported as an explicit system cost.
+
+\begin{table}[t]
+\caption{Total LLM API consumption of agent systems on MIMIC-III. Pre-test computation includes memory construction or evolution. Token values combine input and output and are reported in billions. A dash indicates no corresponding stage.}
+\label{tab:agent_api_cost}
+\centering
+\small
+\begingroup
+\def\tabletoprule{\noalign{\hrule height 0.8pt}}
+\def\tableheadrule{\noalign{\hrule height 0.45pt}}
+\def\tablebottomrule{\noalign{\hrule height 0.8pt}}
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{@{}lrrr@{}}
+\tabletoprule
+\textbf{Method} & \textbf{Pre-test tokens (B)} & \textbf{Total test tokens (B)} & \textbf{Test calls / visit} \\
+\tableheadrule
+SafeRx-Agent & -- & 0.121 & 11.72 \\
+SkeMex & 0.264 & 0.057 & 4.25 \\
+EvoMedAgent & 0.817 & 0.119 & 14.76 \\
+\tablebottomrule
+\end{tabular}
+\endgroup
+\end{table}
+
+EvoMedAgent uses a test-time token volume comparable to SafeRx-Agent but distributes its reasoning across more role-specific calls, including unit-level decisions and independent reviews. Its larger pre-test footprint reflects bootstrap initialization, training-set reasoning, and failure-driven memory evolution. SafeRx-Agent has no pre-test memory-evolution stage, while SkeMex incurs a smaller evolution cost.
+
+\section{Expanded Limitations and Future Directions}
+\label{app:limitations}
+
+Our evaluation examines EvoMedAgent as a retrospective, institution-adaptive medication recommender. The results support its recommendation accuracy, reasoning auditability, and ability to learn reusable experience within this setting. They do not establish autonomous prescribing, causal treatment benefit, or direct transfer of learned memory across clinical environments.
+
+\paragraph{Clinical validity and institutional transfer.}
+MIMIC-III and MIMIC-IV are retrospective datasets from the same healthcare institution. Their coding practices, formulary, patient population, and prescribing patterns consequently shape the candidate associations and experience learned by EvoMedAgent. This institutional adaptation is intentional, since medication vocabularies and treatment practice differ across care settings, but the resulting memory should not be treated as universal clinical knowledge. Historical EHRs may also preserve documentation errors, label noise, or inequitable practice patterns that recurrence-based validation alone cannot identify. Application in a new setting therefore entails reconstructing memory from locally governed data, monitoring performance across patient groups, and prospectively evaluating the resulting system under clinician oversight.
+
+\paragraph{Safety and auditability evidence.}
+EvoMedAgent records DDI, allergy, contraindication, and patient-specific concerns in its review trace, but the quantitative safety analysis is centered on visit-level DDI. An unordered medication set cannot determine concurrent exposure and does not represent dose, route, monitoring, adverse events, or the clinical justification for a necessary high-risk combination. The same limitation applies when DDI is used to screen safety-oriented memory updates. Moreover, the 50-case expert study evaluates whether the reasoning can be traced and reviewed, not whether the recommendation is clinically optimal or improves patient outcomes. Our conclusions therefore concern safety transparency and auditability rather than demonstrated clinical benefit. Time-resolved exposure data and prospective clinical assessment are needed to evaluate that broader outcome.
+
+\paragraph{Memory-evolution evidence.}
+Memory evolution is evaluated against the medication sets observed in the training corpus. Applying each proposed action to all eligible cached predictions tests whether it improves their agreement with observed medications without repeatedly executing the full reasoning pipeline. The resulting gains measure consistency with recorded prescribing practice rather than causal treatment utility, and they do not capture downstream changes that a newly retrieved rule may induce in later agent interactions. The present experiments characterize one complete evolution trajectory, while test repetitions keep the learned memory fixed. They therefore establish the utility of the resulting memory state but not its variability across independent evolution runs. Future evaluations will examine attribution consistency against expert annotations and memory stability across independently evolved runs.
+
+\paragraph{Model and computational scope.}
+The reported system uses one LLM backbone and a fixed set of role-specific tools, so our claims concern the evaluated instantiation of EvoMedAgent. Since tools are integral to each agent's native workflow, the baseline experiments compare complete systems under their respective designs. EvoMedAgent's structured reasoning and corpus-level memory validation require more API computation than simpler agents. Indexed cohort retrieval, cached or batched validation, and smaller models for bounded roles offer natural paths toward greater efficiency without changing the framework's decision and review structure.
+
+
+\end{document}

@@ -1,0 +1,11 @@
+[2026-12-06 14:51:14][MIMIC4-3B-PIPELINE] Starting MIMIC-IV 3B pipeline (mode=all, VLLM_GPU=0, TRAIN_GPU=1, root=/home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222)
+[2026-12-06 14:51:14][MIMIC4-3B-PIPELINE] === STAGE 1: s1-v1.3.2-mimic4 Canon-Set-OPSD (GPU 0 vLLM + GPU 1 Learner) ===
+[2026-12-07 03:48:29][MIMIC4-3B-PIPELINE] === STAGE 1 DONE (best_ckpt: /home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222/stage1_s1_v132_canon_set_opsd/best_ckpt) ===
+[2026-12-07 03:48:37][MIMIC4-3B-PIPELINE] === STAGE 2A: s2-v2.2.0-mimic4 Balanced Slot-Credit Set-RAPO (from /home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222/stage1_s1_v132_canon_set_opsd/best_ckpt) ===
+[2026-12-08 05:53:13][MIMIC4-3B-PIPELINE] === STAGE 2A DONE ===
+[2026-12-08 05:53:21][MIMIC4-3B-PIPELINE] === STAGE 2B: s2-v2.2.2-mimic4 Balanced Slot-Credit Set-RAPO Polish (from /home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222/stage2a_s2_v220_slot_credit_rapo/best_overall_ckpt) ===
+[2026-12-09 00:02:33][MIMIC4-3B-PIPELINE] === STAGE 2B DONE ===
+[2026-12-09 00:02:41][MIMIC4-3B-PIPELINE] === FULL EVAL: Stage 2b best (/home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222/stage2b_s2_v222_balanced_slot_rapo/best_ckpt) on val-7797 & test-7797 (GPU 0) ===
+[2026-12-09 03:49:34][MIMIC4-3B-PIPELINE] === FULL EVAL: Stage 1 best (/home/qluai/RORES-MR2_wc/runs/mimic-IV/pipeline_3b_v222/stage1_s1_v132_canon_set_opsd/best_ckpt) on test-7797 (GPU 0) ===
+[2026-12-09 05:57:32][MIMIC4-3B-PIPELINE] === ALL FULL EVALUATIONS COMPLETED ===
+[2026-12-09 05:57:32][MIMIC4-3B-PIPELINE] PIPELINE FINISHED SUCCESSFULLY.

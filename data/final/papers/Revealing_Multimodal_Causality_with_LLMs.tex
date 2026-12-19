@@ -1,0 +1,482 @@
+\documentclass[numbers,sort,compress]{article}
+
+
+% if you need to pass options to natbib, use, e.g.:
+%     \PassOptionsToPackage{numbers, compress}{natbib}
+% before loading neurips_2025
+
+
+% ready for submission
+\usepackage[final]{neurips_2025}
+
+
+% to compile a preprint version, e.g., for submission to arXiv, add add the
+% [preprint] option:
+%     \usepackage[preprint]{neurips_2025}
+
+
+% to compile a camera-ready version, add the [final] option, e.g.:
+%     \usepackage[final]{neurips_2025}
+
+
+% to avoid loading the natbib package, add option nonatbib:
+%    \usepackage[nonatbib]{neurips_2025}
+
+\usepackage{etoc}
+\etocdepthtag.toc{mtchapter}
+\etocsettagdepth{mtchapter}{subsection}
+\etocsettagdepth{mtappendix}{none}
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{nicefrac}       % compact symbols for 1/2, etc.
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{amsmath, amssymb}
+\usepackage{wrapfig}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{multirow}
+\usepackage{amsthm}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{longtable}
+\usepackage[most]{tcolorbox}
+\tcbset{colback=gray!5!white, colframe=gray!75!black, boxrule=0.5pt, arc=2pt, left=1mm, right=1mm, top=1mm, bottom=1mm}
+
+\newtcolorbox[auto counter, number within=section]{promptbox}[2][]{%
+  colback=gray!5!white,
+  colframe=gray!75!black,
+  fonttitle=\bfseries,
+  title=Prompt~\thetcbcounter: #2,
+  label=#1
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{premise}{Premise}[theorem]
+
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\simop}{sim} % Using simop instead of sim to avoid conflict
+
+
+\title{Revealing Multimodal Causality with \\Large Language Models}
+
+
+% The \author macro works with any number of authors. There are two commands
+% used to separate the names and addresses of multiple authors: \And and \AND.
+%
+% Using \And between authors leaves it to LaTeX to determine where to break the
+% lines. Using \AND forces a line break at that point. So, if LaTeX puts 3 of 4
+% authors names on the first line, and the last on the second line, try using
+% \AND instead of \And before the third author name.
+
+
+\author{
+Jin Li$^{1}$,\ \ 
+Shoujin Wang$^{1}$\thanks{Corresponding author.},\ \ 
+Qi Zhang$^{2}$,\ \ 
+Feng Liu$^{3}$,\ \ 
+Tongliang Liu$^{4}$,\\
+\textbf{Longbing Cao$^{5}$,\ \ 
+Shui Yu$^{1}$,\ \ 
+Fang Chen$^{1}$}\\
+$^1$University of Technology Sydney\ \   $^2$Tongji University\\
+$^3$University of Melbourne\ \ $^4$University of Sydney\ \ 
+$^5$Macquarie University\\
+\texttt{jin\!.\!li-4@student\!.\!uts\!.\!edu\!.\!au}\ \ 
+\texttt{\{shoujin\!.\!wang,shui\!.\!yu,fang\!.\!chen\}@uts\!.\!edu\!.\!au}\\
+\texttt{zhangqi\!\_\!cs@tongji\!.\!edu\!.\!cn}\ \ 
+\texttt{feng\!.\!liu1@unimelb\!.\!edu\!.\!au}\\ 
+\texttt{tongliang\!.\!liu@sydney\!.\!edu\!.\!au}\ \ 
+\texttt{longbing\!.\!cao@mq\!.\!edu\!.\!au}\\
+\setcounter{footnote}{0}
+}
+
+
+\begin{document}
+
+
+\maketitle
+
+
+\begin{abstract}
+Uncovering cause-and-effect mechanisms from data is fundamental to scientific progress. While large language models (LLMs) show promise for enhancing causal discovery (CD) from unstructured data, their application to the increasingly prevalent multimodal setting remains a critical challenge. Even with the advent of multimodal LLMs (MLLMs), their efficacy in multimodal CD is hindered by two primary limitations: (1) difficulty in exploring intra- and inter-modal interactions for comprehensive causal variable identification; and (2) insufficiency to handle structural ambiguities with purely observational data. To address these challenges, we propose MLLM-CD, a novel framework for multimodal causal discovery from unstructured data. It consists of three key components: (1) a novel contrastive factor discovery module to identify genuine multimodal factors based on the interactions explored from contrastive sample pairs; (2) a statistical causal structure discovery module to infer causal relationships among discovered factors; and (3) an iterative multimodal counterfactual reasoning module to refine the discovery outcomes iteratively by incorporating the world knowledge and reasoning capabilities of MLLMs. Extensive experiments on both synthetic and real-world datasets demonstrate the effectiveness of the proposed MLLM-CD in revealing genuine factors and causal relationships among them from multimodal unstructured data. The implementation code and data are available at \url{https://github.com/JinLi-i/MLLM-CD}.
+\end{abstract}
+
+
+
+
+
+\section{Introduction}
+Causal discovery (CD), which aims to infer the underlying causal structures from the data, is a fundamental task across numerous real-world scenarios, including healthcare~\cite{DBLP:conf/nips/Tu0BK019,DBLP:journals/bib/XuLMZZWLXLLZL25}, finance~\cite{DBLP:conf/kdd/Gong0ZLBDW23}, and machine perception~\cite{DBLP:conf/cvpr/Lopez-PazNCSB17,DBLP:conf/nips/Li0AFG20,DBLP:conf/cvpr/WangHDSLC24}, playing a vital role in advancing scientific inquiry and human cognition. As data generation and collection technologies~\cite{DBLP:conf/nips/KohFS23,DBLP:conf/iclr/Pan0HPCW24,DBLP:conf/nips/TianYYGDWYTWZ024} continue to evolve, real-world scenarios are increasingly characterized by \textit{multimodal} and \textit{unstructured} data, such as the combination of texts, images, and/or audio, making CD particularly crucial yet challenging in practice. Effectively tackling CD in such cases typically involves two key steps: (1) identifying potential causal variables (factor discovery) and their values from the raw unstructured data, and (2) inferring the causal relationships among these variables (structure discovery). Traditional CD methods~\cite{DBLP:journals/jmlr/HyttinenEH13,DBLP:journals/widm/NogueiraPRPG22,DBLP:journals/jmlr/ZhengH0RGCSS024}, though successful on structure discovery~\cite{Pearl2009Causality}, heavily rely on predefined causal variables in structured data and lack the inherent capability to perform factor discovery. As such, they are ill-equipped to handle unstructured data that lacks predefined variables, let alone the more complex multimodal unstructured data.
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\textwidth]{Figs/framework.pdf}
+    \caption{Illustration of MLLM-CD in lung cancer diagnosis. It first employs contrastive factor discovery with MLLMs to identify potential causal variables and form structured data. Then, a CD algorithm is performed to infer causal structures. To further reduce ambiguities, it leverages MLLM's world knowledge to generate multimodal counterfactual samples for iterative refinement.}
+    \label{fig:MLLM-CD}
+    \vspace{-5pt}
+\end{figure}
+
+Identifying genuine causal variables from unstructured data is challenging and costly, as it often requires extensive manual feature engineering and domain expertise~\cite{DBLP:journals/csur/VowelsCB23}. This makes it difficult to scale with the increasing volume and complexity of modern data. Recently, the advent of large language models (LLMs)~\cite{DBLP:conf/nips/GeHMJTXLZ23,DBLP:conf/nips/AnML0LC24,DBLP:journals/corr/abs-2405-10825,DBLP:journals/corr/abs-2411-15594,DBLP:journals/natmi/QiuLLAWDYT24} offers a promising opportunity to bridge this gap. With their remarkable capabilities in understanding context and processing natural language, LLMs can be leveraged to automate factor discovery from raw textual data~\cite{DBLP:conf/nips/LiuCLGCHZ24,Zhiheng2022Can}, paving the way for the following structure discovery. Integrating LLMs into CD pipelines holds significant potential to broaden the scope and applicability of conventional CD, yet this direction remains largely under-explored.
+
+
+To the best of our knowledge, COAT~\cite{DBLP:conf/nips/LiuCLGCHZ24} is the only existing work that explicitly targets CD from unstructured data using LLMs, marking a significant step forward in this direction. It first extracts causal variables via LLMs and then infers the causal relationships with traditional CD methods. However, it is limited to unimodal data, typically text. In contrast, the rapid proliferation of multimedia content necessitates CD methods capable of effectively handling multimodal information \cite{DBLP:conf/cvpr/YuanLLQ00G22,DBLP:conf/www/LiWZYC25} across various domains, such as medical diagnosis~\cite{Richens2020Improving}, where clinical notes, medical images, and lab results collectively inform causal understanding~\cite{DBLP:journals/pami/DuncanA00,DBLP:conf/aaai/LiLLW00CY25,Rabbani2022Applications}. While it may seem feasible to adapt unimodal approaches like COAT to multimodal scenarios using multimodal LLMs (MLLMs)~\cite{DBLP:conf/icml/Wu0Q0C24}, our findings suggest that such a naive adaptation falls short. As shown in Figure~\ref{fig:observation}, the adapted COAT struggles with two critical limitations on multimodal unstructured data: (1) it uncovers only a small set of causal factors, and (2) the inferred causal edges remain undirected.
+
+
+\begin{wrapfigure}{r}{0.4\textwidth}
+    \centering
+    \vspace{-5pt}
+    \includegraphics[width=0.38\textwidth]{Figs/observation.pdf}
+    \caption{Results on MAG dataset\textsuperscript{1}. (a) Ground truth. (b) Causal graph discovered by COAT. Visual and verbal causal variables are presented in blue and black.}
+    \label{fig:observation}
+    \vspace{-10pt}
+\end{wrapfigure}
+
+\stepcounter{footnote}
+\footnotetext[\value{footnote}]{Results are based on Gemini 2.0. Please see Section~\ref{sec:exp_setup} and Appendix \ref{sec:appen_exp_setting} for detailed experimental settings.}
+
+Such limitations stem from two key challenges (CHs) inherent to multimodal CD which can not be addressed by simple adaptations. \textbf{CH1. Probing Intra- and Inter-modal Interactions}. Causal variables are often embedded in different modalities, and become identifiable only when interactions between them are probed (e.g., the observed interaction ``smaller apples (image) have lower target scores (text)'' helps reveal the variable of \texttt{size}). Without guidance from such cross-modal interactions, existing methods tend to identify only the most salient factors (e.g., \texttt{taste}, \texttt{aroma}, and \texttt{defects}), while overlooking more implicit yet equally important ones (e.g., \texttt{nutrition}).
+\textbf{CH2. Handling Structural Ambiguities}. Inferring accurate causal structures from observational data alone is inherently challenging~\cite{Kiciman2023Causal}, as multiple causal structures can yield the same statistical dependencies~\cite{Pearl2009Causality}, leading to undesired ambiguity. This issue is further amplified in multimodal settings since they typically involve more causal variables while the number of possible causal structures grows exponentially with the number of variables.
+
+
+To overcome these pressing challenges, we introduce MLLM-CD, a novel framework that integrates the strengths of MLLMs with conventional CD methods. As illustrated in Figure~\ref{fig:MLLM-CD}, MLLM-CD is devised with three key modules. First, a \textit{contrastive factor discovery} module is introduced for multimodal factor identification. It encourages the MLLM to explore intra- and inter-modal interactions through variations in semantically contrastive sample pairs, helping reveal implicit variables hidden in multimodal inputs. Second, \textit{causal structure discovery} is employed to infer the causal structure among the identified factors. Third, a novel \textit{iterative multimodal counterfactual reasoning} module is proposed to refine the inferred causal structures by reducing structural ambiguities. Specifically, by performing counterfactual reasoning on factors with uncertain relationships, it generates hypothetical yet causally consistent multimodal samples for iterative refinement. In this way, MLLMs offer counterfactual evidence beyond the observational data to mitigate structural ambiguities through their world knowledge and reasoning capabilities. 
+Our main contributions are summarized as follows:
+\vspace{-6pt}
+\begin{itemize}
+    \item We propose MLLM-CD, to the best of our knowledge, the first work for causal discovery in multimodal unstructured data with a novel framework that integrates MLLMs into CD pipelines. This significantly extends the scope of CD beyond structured and/or unimodal data settings for practical use.
+    \vspace{-1pt}
+    \item We introduce an innovative contrastive factor discovery module that encourages MLLMs to capture the intra- and inter-modal interactions for accurate factor identification under the multimodal unstructured context.
+    \vspace{-1pt}
+    \item We design a novel iterative multimodal counterfactual reasoning module to iteratively refine the inferred causal structures by generating multimodal counterfactuals.
+    \vspace{-1pt}
+    \item We establish the first benchmark work for multimodal unstructured causal discovery with synthetic and real-world datasets. Extensive experiments demonstrate the superior performance of MLLM-CD in both factor discovery and causal structure discovery.
+\end{itemize}
+\vspace{-5pt}
+
+\section{Related Work}
+\vspace{-6pt}
+\textbf{Causal Discovery}~\cite{DBLP:journals/ijar/ZangaOS22,DBLP:journals/widm/NogueiraPRPG22} aims to uncover the graphical structures, e.g., directed acyclic graph (DAG), with a causal interpretation from observational data. Traditional causal discovery methods largely fall into two categories: constraint-based~\cite{Spirtes2000Causation,DBLP:journals/ai/Zhang08,DBLP:conf/nips/JaberKSB20,DBLP:journals/jmlr/MooijMC20} and score-based approaches~\cite{DBLP:conf/icml/YangKU18,DBLP:conf/nips/ZhengARX18,DBLP:conf/uai/Squires0U20}. Constraint-based methods, such as PC~\cite{Spirtes2000Causation} and FCI~\cite{Spirtes2000Causation,DBLP:journals/ai/Zhang08}, learn the causal graph structure by performing a series of conditional independence tests on the data. They rely on assumptions like the causal Markov condition and faithfulness~\cite{Pearl2009Causality} to link conditional independence relations to the graph structure. Score-based methods, like GES~\cite{DBLP:journals/ijar/Alonso-BarbadGP13} and NOTEARS~\cite{DBLP:conf/nips/ZhengARX18}, search for a graph structure that maximizes a defined scoring function (e.g., Bayesian Information Criterion~\cite{Schwarz1978Estimating}). While powerful under ideal conditions, these methods face challenges in real-world applications, where data is typically unstructured and multimodal. Our work builds upon these foundational statistical CD methods and addresses their inherent limitations in multimodal and unstructured contexts by integrating the multimodal understanding and reasoning capabilities of MLLMs.
+\vspace{-5pt}
+
+\textbf{LLM for Causal Discovery} \cite{DBLP:journals/corr/abs-2402-11068,DBLP:journals/tkde/BanCLWZC25,DBLP:journals/corr/abs-2407-19638,DBLP:journals/corr/abs-2407-15073,DBLP:journals/corr/abs-2404-06349,DBLP:conf/pakdd/LiCWYC25,DBLP:journals/corr/abs-2409-02604,DBLP:journals/corr/abs-2410-15939} has recently shown great potential in supporting conventional CD pipelines. One of the main approaches is to leverage the general and domain-specific knowledge of LLMs to refine the discovery results~\cite{DBLP:journals/corr/abs-2311-11689,DBLP:journals/corr/abs-2307-02390,DBLP:conf/iclr/AbdulaalHBHIDCA24,DBLP:journals/corr/abs-2402-15301,DBLP:journals/corr/abs-2405-01744,DBLP:journals/corr/abs-2402-01454,DBLP:journals/corr/abs-2412-13667,DBLP:journals/corr/abs-2406-07378,DBLP:conf/cikm/Li0ZMSLW0024,DBLP:journals/tkde/WangBCLZC25,DBLP:conf/wise/LiLWY24} from statistical CD methods. However, as a post-refinement of conventional CD methods, these approaches also suffer from limitations in unstructured and multimodal data. Motivated by the advanced capabilities of LLMs in understanding natural language descriptions, another line of work focuses on using LLMs to identify causal factors~\cite{DBLP:conf/nips/LiuCLGCHZ24} and structures~\cite{DBLP:journals/corr/abs-2206-10591,Kiciman2023Causal,Vashishtha2025Causal,DBLP:conf/hilda/LiuSN24} from unstructured data. For instance, Liu \textit{et al.}~\cite{DBLP:conf/nips/LiuCLGCHZ24} introduce a LLM-driven CD framework, which uses LLMs to identify the Markov blanket of the target variable from natural language descriptions. To test the effectiveness of LLMs in causal relationship discovery, Kiciman \textit{et al.}~\cite{Kiciman2023Causal} propose a pairwise prompting method and find that LLMs can be a good candidate for identifying relationships between a pair of variables. Vashishtha \textit{et al.}~\cite{Vashishtha2025Causal} further extend this idea to a more accurate and robust triplet-based prompting to resolve the issue of multiple cycles. Nevertheless, these methods are not devised to handle the multimodal nature of data, thus limiting their effectiveness and applicability. Moreover, integrating the contextual understanding and reasoning capabilities of LLMs into statistical CD pipelines—without compromising their statistical rigor—remains a non-trivial challenge. These limitations motivate the development of our proposed approach.
+
+\textbf{Causal Representation Learning (CRL)} \cite{DBLP:journals/csur/SilvaOP25,DBLP:journals/csur/DengTZZ25,DBLP:journals/pieee/ScholkopfLBKKGB21} aims to extract high-level representations and causal dependencies from low-level observational data, such as images or videos. Much of the work in this area is related to disentangled representation learning \cite{DBLP:conf/icml/ParascandoloKRS18,DBLP:conf/icml/SuterMSB19,DBLP:conf/cvpr/YangLCSHW21,DBLP:conf/nips/SongYFD0NX023}, which tries to map distinct factors of variation in the data to separate latent variables. In addition to observational data, using data generated under interventions or multiple environments has also been explored to learn more robust and causally meaningful representations \cite{JMLR:v26:24-0194,DBLP:conf/clear2/BingNWR24,DBLP:conf/icml/AhujaMWB23}. While CRL has shown promise in providing provable identifiability of latent causal variables under certain assumptions, it remains a developing field with open challenges \cite{DBLP:conf/nips/YaoML24,JMLR:v26:24-0194,DBLP:conf/nips/RajendranBASR24} in practical use. In this paper, we aim to identify human-interpretable causal variables and corresponding causal structures from multimodal unstructured data by leveraging the contextual understanding and reasoning capabilities of MLLMs.
+
+
+
+
+\section{Multimodal Causal Discovery}
+\vspace{-5pt}
+\subsection{Problem Definition}
+\vspace{-6pt}
+We consider a dataset $\mathcal{D}=\{\mathbf{X}_1, \mathbf{X}_2, \cdots, \mathbf{X}_n\}$, where each sample $\mathbf{X}_k\in\mathcal{X}$ comprises observations from multiple modalities. Let $\mathbf{X}_k = (\mathbf{x}_{k1}, \mathbf{x}_{k2}, \cdots, \mathbf{x}_{km})$, where $\mathbf{x}_{kj}$ represents the $j$-th modality (e.g., text, image, video) of the $k$-th sample. We assume there exists a set of true, unobserved potential factors (i.e., causal variables) $\mathbf{V}^*=\{V_1^*, V_2^*, \cdots, V_{d'}^*\}$ that, along with a target variable $Y$, govern the data generation process. The true causal relationships among $\mathbf{V}^*\cup \{Y\}$ are represented by an unknown true causal directed acyclic graph (DAG) $\mathcal{G}^*=(\mathbf{V}^*\cup\{Y\}, \mathbf{E}^*)$. To discover the true causal graph, two main tasks need to be accomplished: (1) identifying potential factors from multimodal unstructured data, and (2) inferring the causal structure among these factors as a causal graph. 
+
+\textbf{Factor Identification.} This task involves identifying the relevant set of causal variables $\mathbf{V}$ from multimodal unstructured data $\mathcal{D}$. Crucially, it also requires annotating the value $v_{kj}$ for each variable $V_j \in \mathbf{V}$ corresponding to each sample $\mathbf{X}_k\in\mathcal{D}$. This process essentially transforms the unstructured multimodal data $\mathcal{D} = \{(\mathbf{x}_{k1}, \cdots, \mathbf{x}_{km})\}^n_{k=1}$ into a structured dataset $\mathcal{D}_{\rm S}=\{(v_{k1}, \cdots, v_{kd})\}^n_{k=1}$. Moving beyond solely unimodal factor discovery~\cite{DBLP:conf/nips/LiuCLGCHZ24}, this step must consider the multimodal nature of the data, and handle: (1) \textbf{Intra-modal complexity} to extract high-level semantic concepts within each modality (e.g., identifying the lesion in a medical image); (2) \textbf{Inter-modal dependencies} to recognize how concepts span or relate across different modalities (e.g., linking the lesion in medical images to the examination findings in clinical notes).
+
+\textbf{Causal Structure Discovery.} Given the identified variables $\mathbf{V}$ and their annotated values in $\mathcal{D}_{\rm S}$, the goal is to infer causal relationships among $\mathbf{V}$ and the target variable $Y$, forming a causal graph $\mathcal{G}=(\mathbf{V}\cup \{Y\}, \mathbf{E})$ that best explains the statistical dependencies observed in $\mathcal{D}_{\rm S}$. However, even with the identified variables, this task remains challenging due to issues like Markov equivalence classes~\cite{Pearl2009Causality}, where multiple DAGs encode the same conditional independencies.
+
+\textbf{Our proposed MLLM-CD framework} aims to address the challenges in these tasks by leveraging the advanced understanding and reasoning capabilities of MLLMs. It consists of three key components: (1) a contrastive factor discovery (CFD) module, which probes intra- and inter-modal interactions using contrastive signals, facilitating accurate factor identification; (2) a causal structure discovery module to infer causal structures based on statistical dependencies; and (3) an iterative multimodal counterfactual reasoning (MCR) module to iteratively refine the CD and reduce ambiguities by incorporating both observational data and counterfactual samples generated from the world knowledge of MLLMs. The overall framework is illustrated in Figure \ref{fig:MLLM-CD}.
+\vspace{-5pt}
+
+\subsection{Contrastive Factor Discovery}\vspace{-5pt}
+We propose a CFD module to identify potential causal factors $\mathbf{V}^{(t)}$ and annotate corresponding values in the $t$-th round. This module adopts an MLLM, denoted as $\Psi$, to explore the intra- and inter-modal interactions with contrastive signals, from which it can identify the underlying factors.
+
+\textbf{Semantic Representation:} We begin by obtaining semantically aligned multimodal representations for each sample. As a common practice~\cite{DBLP:conf/cvpr/0001WMK22}, we utilize pre-trained multimodal foundation models, such as CLIP~\cite{DBLP:conf/icml/RadfordKHRGASAM21}, known for their ability to extract consistent embeddings from heterogeneous modalities. By adopting appropriate foundation models~\cite{DBLP:conf/icassp/ElizaldeDIW23,DBLP:conf/icassp/WuCZHBD23,DBLP:conf/nips/Zhang0LHCYLLHZJ24} as $f_i(\cdot)$, we can effectively extract semantic representations for the $k$-th sample in $i$-th modality $\textbf{e}_{ki} = f_{i}(\textbf{x}_{ki})$.
+
+\textbf{Intra-modal Contrastive Exploration:} To uncover factors embedded within $i$-th modality, we select the top-$K$ pairs of samples $\mathcal{P}_{i}=\{(\mathbf{x}_{ai},\mathbf{x}_{bi})_o\}_{o=1}^K$ with the maximum distance $d(a,b)=1-{\rm sim}(\mathbf{e}_{ai}, \mathbf{e}_{bi})$, where ${\rm sim}(\mathbf{e}_{ai}, \mathbf{e}_{bi})=\mathbf{e}_{ai}\cdot\mathbf{e}_{bi}/(\Vert\mathbf{e}_{ai}\Vert\Vert\mathbf{e}_{bi}\Vert)$ measures cosine similarity, and $\Vert\cdot\Vert$ is the Euclidean norm. These samples are then presented to $\Psi$ with a prompt $\mathbf{p}_{\rm intra}$ (see Appendix~\ref{sec:appen_prompt}) to analyze the underlying intra-modal interactions and identify the contributing factors.
+
+\textbf{Inter-modal Contrastive Exploration:} To highlight the inter-modal interactions, we construct cross-modal contrastive pairs of samples with the maximum misalignment. We quantify this mismatch using a combined score $s(a, b) = (1 - {\rm sim}(\mathbf{e}_{ai}, \mathbf{e}_{bj})) + (|y_i - y_j|)$ that considers both semantic distance in subspace and the difference in their scores of the target variable $Y$.
+We present the top-$K$ pairs $\mathcal{P}_{\rm x}$ with the highest mismatch scores to the model, along with a prompt $\mathbf{p}_{\rm inter}$ (see Appendix \ref{sec:appen_prompt}) that highlights the potential contradiction across modalities. This encourages reasoning about the expected correspondence across modalities and helps pinpoint specific attributes or concepts where this correspondence breaks down, thereby revealing factors governing inter-modal relationships.
+
+\textbf{Factor Consolidation and Annotation:} The contrastive analyses generate multiple sets of candidate factors, which may contain redundancies or overlap with previously identified factors $\mathbf{V}^{(t-1)}$. For deduplication, we prompt $\Psi$ with $\mathbf{p}_{\rm m}$ to merge similar factors and produce a final factor set $\mathbf{V}^{(t)}$. Then, we use the model with prompt $\mathbf{p}_{\rm a}$ to annotate corresponding values, forming a structured dataset $\mathcal{D}_{\rm S}^{(t)}$ for causal structure discovery. The overall process of the CFD module is summarized as:
+
+\begin{equation}
+    \mathbf{V}^{(t)} := \Psi(\Psi(\{\mathcal{P}_{i}\}^m_{i=1}, \mathbf{p}_{\rm intra}), \Psi(\mathcal{P}_{\rm x}, \mathbf{p}_{\rm inter}), \mathbf{V}^{(t-1)}, \mathbf{p}_{\rm m}),\quad \mathcal{D}_{\rm S}^{(t)} := \Psi(\mathcal{D}^{(t)}, \mathbf{V}^{(t)}, \mathbf{p}_{\rm a}).
+\end{equation}
+
+
+\subsection{Causal Structure Discovery}
+With the identified factors $\mathbf{V}^{(t)}$ and their annotated values in $\mathcal{D}_{\rm S}^{(t)}$, we adopt a statistical CD method $\mathcal{C}$ (e.g., FCI or PC~\cite{Spirtes2000Causation}) to infer the causal structure into a causal graph:
+\begin{equation}
+    \mathcal{G}^{(t)} = \mathcal{C}(\mathcal{D}_{\rm S}^{(t)}, \mathbf{V}^{(t)} \cup \{Y\}).
+\end{equation}
+Given the potential presence of unobserved confounders in real-world scenarios, algorithms robust to latent variables, such as FCI algorithm~\cite{Spirtes2000Causation} or its variants (e.g., RFCI~\cite{Colombo2012Learning}), are particularly relevant. 
+In this work, we instantiate our framework with the standard FCI algorithm. However, it can be easily adapted with other algorithms~\cite{Spirtes2000Causation} for different causal assumptions and data types \cite{DBLP:conf/nips/GaoNGSHLZB22}.
+
+While statistical methods provide a principled foundation for structure learning, they rely solely on observational data and thus struggle to address ambiguities~\cite{Kiciman2023Causal}. This motivates the need for integrating additional knowledge and reasoning capabilities to refine the discovered structure.
+
+\subsection{Multimodal Counterfactual Reasoning}
+The causal graph $\mathcal{G}^{(t)}$ inferred by statistical methods from the derived datasets $\mathcal{D}_{\rm S}^{(t)}$ often contains ambiguity (e.g., represented by undirected edges in a partial ancestral graph) due to potential limitations of finite and noisy observational data. To alleviate this issue, we introduce the MCR module, which leverages the implicit world knowledge and reasoning capabilities of an MLLM $\Psi$ to refine the causal graph iteratively.
+
+The core idea is to use the MLLM to explore ``\textit{what if}'' scenarios regarding the uncertainty in $\mathcal{G}^{(t)}$, thereby generating counterfactuals to support genuine causal relationships. By simulating interventions on specific factors and predicting how other factors are affected and how the sample changes, we generate counterfactual samples that implicitly encode causal assumptions derived from MLLM's knowledge. Once validated for plausibility and consistency, they are combined with observational data to provide complementary evidence supporting statistical discovery.
+
+\textbf{Counterfactual Generation:} We first identify the uncertain relationships in the inferred graph $\mathcal{G}^{(t)}$. This typically includes factors connected with ambiguous endpoints, indicating uncertainty about the direction of causation or the possibility of latent confounders. These factors then become candidates for counterfactual intervention. For an uncertain factor $V_a$, we prompt $\Psi$ with $\mathbf{p}_{\rm MCR}$ to perform counterfactual reasoning based on selected samples $\mathcal{P}^{(t)}=\{\mathcal{P}^{(t)}_{i}\}^m_{i=1}\cup\mathcal{P}^{(t)}_{\rm x}$. The model predicts the counterfactual values $\mathbf{v}'_{k}=[v'_{k1},\cdots,v'_{kd}]$ for $\mathbf{X}_k\in\mathcal{P}^{(t)}$ under the hypothetical scenario $V_a=v'_{ka}$. Based on the reasoning results, it generates the corresponding multimodal samples $\mathbf{X}'_k$. For instance, it revises the original text $\mathbf{x}_{kt}$ minimally to reflect the changes in factor values, producing a counterfactual text $\mathbf{x}'_{kt}$. For visual counterfactuals, it generates a brief description of the image modifications and leverages an image generation model $\Phi$ (e.g., Gemini 2.0) to produce $\mathbf{x}'_{ki}$. If no changes are needed, then $\mathbf{x}'_{ki}=\mathbf{x}_{ki}$. Formally, this process is summarized as:
+\begin{equation}
+    (\mathbf{X}'_k, \mathbf{v}'_k, y'_k) := \Psi(\mathbf{X}_k, \mathbf{v}_k, V_a = v'_{ka}, \mathbf{p}_{\text{MCR}}; \Phi).
+    \label{eq:mcr_vx_generation}
+\end{equation}
+
+Since MLLMs may suffer from hallucination issues~\cite{DBLP:conf/nips/DuX024}, we also need to validate the generated counterfactual samples for plausibility and consistency. We mainly apply the following two checks. 
+
+\textbf{Semantic Plausibility:} We ensure the generated counterfactual sample $\mathbf{S}'_k=(\mathbf{X}'_k, \mathbf{v}'_{k}, y'_k)$ is semantically coherent and not drastically different from the original sample. This is approximated by measuring the similarity between the original and counterfactual embeddings:
+\begin{equation}
+    I_{\rm sem}(\mathbf{S}'_k) = \mathbb{I}[\frac{1}{m}\sum^m_{i=1}({\rm sim}(\mathbf{e}_{ki}, \mathbf{e}'_{ki})) \geq \tau_{\rm sem}],
+\end{equation}
+where $\mathbb{I}[\cdot]$ is the indicator function, and $\tau_{\rm sem}$ is a threshold.
+
+\textbf{Causal Consistency:} This check verifies if the changes in factor values from $\mathbf{v}_k$ to $\mathbf{v}'_{k}$ are consistent with the causal structure implied by $\mathcal{G}^{(t)}$. A key principle is that an intervention on $V_a$ should ideally not cause changes in its causal non-descendants, assuming no confounding paths are activated in unexpected ways by the MLLM's reasoning. To assess this, we first identify the set of non-descendants of the intervened variable $V_a$ in $\mathcal{G}^{(t)}$, denoted as ${\rm NonDesc}(V_a, \mathcal{G}^{(t)})$. Then, we calculate the proportion of non-descendant nodes that exhibit a significant change. Let $\Delta v_{kj}=\vert v'_{kj} - v_{kj}\vert$ for $V_j\in{\rm NonDesc}(V_a, \mathcal{G}^{(t)})$, we have
+\begin{equation}
+    R_{\rm indep}(\mathbf{S}'_k, V_a, \mathcal{G}^{(t)}) = \frac{\Sigma_{V_j\in{\rm NonDesc}(V_a, \mathcal{G}^{(t)})}\mathbb{I}[\Delta v_{kj} \geq \epsilon]}{\vert {\rm NonDesc}(V_a, \mathcal{G}^{(t)})\vert}.
+\end{equation}
+The counterfactual $\mathbf{S}'_k$ is considered causally consistent if the proportion of changed non-descendants is below a threshold $\tau_{\rm causal}$, i.e., 
+\begin{equation}
+    I_{\rm causal}(\mathbf{S}'_k, V_a, \mathcal{G}^{(t)}) = \mathbb{I}[R_{\rm indep}(\mathbf{S}'_k, V_a, \mathcal{G}^{(t)}) \leq \tau_{\rm causal}].
+\end{equation}
+Note that, since the current graph $\mathcal{G}^{(t)}$ used for the check is not ground truth and may contain errors, a non-zero threshold $\tau_{\rm causal}$ is necessary. This threshold serves as a trade-off between injecting MLLM's knowledge and maintaining consistency with a potentially improvable graph. The validated samples $\mathcal{D}^{(t)}_{\rm CF}$ with $I_{\rm sem}\land I_{\rm causal}=1$ are included for the next round as $\mathcal{D}^{(t+1)}=\mathcal{D}^{(t)}\cup\mathcal{D}^{(t)}_{\rm CF}$. In this way, the observational dataset is effectively augmented using the MLLM's knowledge and reasoning capabilities, facilitating the iterative refinement of causal factor and structure discovery. The overall process of MLLM-CD is summarized in Algorithm 1 (Appendix \ref{sec:alg}).
+
+Despite the promise of modern MLLMs in demonstrating high-level general knowledge and reasoning capabilities \cite{DBLP:conf/nips/GeHMJTXLZ23}, it is important to acknowledge that they may still fall short in challenging scenarios requiring cross-domain or domain-specific expertise. In such cases, we recommend applying stricter validation to filter out noisy counterfactuals and integrating with strategies like retrieval-augmented generation (RAG) \cite{DBLP:conf/kdd/FanDNWLYCL24,DBLP:conf/kes/ArslanGMC24} or knowledge graph (KG) grounding \cite{DBLP:conf/aaai/0160LRSZD24,DBLP:conf/kdd/ZhangC00S0Q0B25} to enhance the model's knowledge base and reasoning capabilities.
+
+
+\section{Experiments}
+\label{sec:experiments}
+\vspace{-5pt}
+We evaluate both the causal factor and structure discovery performance of MLLM-CD on both synthetic and real-world multimodal datasets, based on state-of-the-art multimodal LLMs including GPT-4o~\cite{Openai2024Gpt4o}, Gemini 2.0~\cite{DBLP:journals/corr/abs-2312-11805}, LLaMA 4 Maverick~\cite{Meta2025Llama4}, and Grok-2v~\cite{Xai2024Grokimage}. Due to the space limit, full comparison results and detailed analyses, including more ablation studies, parameter analysis, time complexity and scalability analysis, and case studies, are provided in Appendix \ref{sec:appen_exp}.
+
+
+\begin{table}[t]
+\centering
+\caption{Causal factor identification and structure discovery performance on the MAG dataset.\protect\footnotemark}
+\resizebox{\linewidth}{!}{
+\footnotesize
+    \begin{tabular}{c|l|ccc|ccc|c}
+    \toprule
+    LLM   & \multicolumn{1}{c|}{Method} & \multicolumn{1}{c}{NP $\uparrow$} & \multicolumn{1}{c}{NR $\uparrow$} & \multicolumn{1}{c|}{NF $\uparrow$} & \multicolumn{1}{c}{AP $\uparrow$} & \multicolumn{1}{c}{AR $\uparrow$} & \multicolumn{1}{c|}{AF $\uparrow$} & \multicolumn{1}{c}{ESHD $\downarrow$} \\ \midrule
+    \multirow{5}[2]{*}{GPT-4o} & META  & $0.45 \pm 0.08$ & $0.52 \pm 0.06$ & $0.48 \pm 0.07$ & $\bf 0.72 \pm 0.05$ & $0.37 \pm 0.06$ & $0.49 \pm 0.04$ & $24.33 \pm 3.51$ \\
+          & Pairwise & - & - & - & $0.56 \pm 0.10$ & $0.33 \pm 0.11$ & $0.41 \pm 0.11$ & $43.33 \pm 6.43$ \\
+          & Triplet & - & - & - & $0.33 \pm 0.06$ & $0.37 \pm 0.06$ & $0.35 \pm 0.06$ & $61.67 \pm 5.77$ \\
+          & COAT  & $0.78 \pm 0.19$ & $0.37 \pm 0.13$ & $0.49 \pm 0.15$ & $0.37 \pm 0.32$ & $0.19 \pm 0.17$ & $0.25 \pm 0.22$ & $18.67 \pm 2.52$ \\
+          & MLLM-CD & $\bf 0.83 \pm 0.11$ & $\bf 0.85 \pm 0.06$ & $\bf 0.84 \pm 0.09$ & $0.69 \pm 0.05$ & $\bf 0.41 \pm 0.06$ & $\bf 0.51 \pm 0.04$ & $\bf 15.33 \pm 2.31$ \\
+    \midrule
+    \multirow{5}[2]{*}{Gemini 2.0} & META  & $0.71 \pm 0.07$ & $0.63 \pm 0.06$ & $0.67 \pm 0.07$ & $0.69 \pm 0.08$ & $0.41 \pm 0.13$ & $0.51 \pm 0.11$ & $18.67 \pm 2.31$ \\
+          & Pairwise & - & - & - & $0.49 \pm 0.09$ & $0.56 \pm 0.11$ & $0.51 \pm 0.06$ & $30.00 \pm 2.00$ \\
+          & Triplet & - & - & - & $0.41 \pm 0.02$ & $\bf 0.59 \pm 0.13$ & $0.48 \pm 0.05$ & $32.00 \pm 2.00$ \\
+          & COAT  & $0.85 \pm 0.13$ & $0.41 \pm 0.06$ & $0.51 \pm 0.09$ & $0.69 \pm 0.10$ & $0.26 \pm 0.06$ & $0.37 \pm 0.05$ & $16.00 \pm 1.00$ \\
+          & MLLM-CD & $\bf 0.86 \pm 0.05$ & $\bf 0.89 \pm 0.00$ & $\bf 0.87 \pm 0.03$ & $\bf 0.76 \pm 0.08$ & $0.52 \pm 0.13$ & $\bf 0.60 \pm 0.06$ & $\bf 14.00 \pm 3.46$ \\
+    \midrule
+    \multirow{5}[2]{*}{LLaMA 4} & META  & $0.51 \pm 0.06$ & $0.41 \pm 0.06$ & $0.45 \pm 0.05$ & $0.81 \pm 0.17$ & $0.26 \pm 0.06$ & $0.39 \pm 0.07$ & $21.67 \pm 0.58$ \\
+          & Pairwise & - & - & - & $0.50 \pm 0.17$ & $0.30 \pm 0.06$ & $0.36 \pm 0.04$ & $34.67 \pm 6.66$ \\
+          & Triplet & - & - & - & $0.66 \pm 0.32$ & $0.30 \pm 0.06$ & $0.38 \pm 0.04$ & $34.33 \pm 7.77$ \\
+          & COAT  & $\bf 1.00 \pm 0.00$ & $0.41 \pm 0.06$ & $0.58 \pm 0.07$ & $\bf 0.89 \pm 0.19$ & $0.30 \pm 0.06$ & $0.44 \pm 0.10$ & $14.67 \pm 1.15$ \\
+          & MLLM-CD & $\bf 1.00 \pm 0.00$ & $\bf 0.85 \pm 0.06$ & $\bf 0.92 \pm 0.04$ & $0.62 \pm 0.08$ & $\bf 0.59 \pm 0.06$ & $\bf 0.60 \pm 0.04$ & $\bf 13.33 \pm 0.58$ \\
+    \midrule
+    \multirow{5}[2]{*}{Grok-2v} & META  & $0.56 \pm 0.11$ & $0.44 \pm 0.00$ & $0.49 \pm 0.04$ & $0.75 \pm 0.00$ & $0.33 \pm 0.00$ & $0.46 \pm 0.00$ & $20.33 \pm 3.06$ \\
+          & Pairwise & - & - & - & $0.35 \pm 0.02$ & $0.33 \pm 0.00$ & $0.34 \pm 0.01$ & $28.33 \pm 11.37$ \\
+          & Triplet & - & - & - & $0.32 \pm 0.02$ & $0.33 \pm 0.00$ & $0.33 \pm 0.01$ & $30.33 \pm 12.34$ \\
+          & COAT  & $\bf 1.00 \pm 0.00$ & $0.37 \pm 0.17$ & $0.53 \pm 0.18$ & $0.17 \pm 0.29$ & $0.07 \pm 0.13$ & $0.10 \pm 0.18$ & $16.33 \pm 1.15$ \\
+          & MLLM-CD & $\bf 1.00 \pm 0.00$ & $\bf 0.85 \pm 0.06$ & $\bf 0.92 \pm 0.04$ & $\bf 0.79 \pm 0.21$ & $\bf 0.44 \pm 0.00$ & $\bf 0.56 \pm 0.06$ & $\bf 11.00 \pm 2.65$ \\
+    \midrule
+    \multirow{5}[2]{*}{Average} & META & $0.56 \pm 0.12$ & $0.50 \pm 0.10$ & $0.52 \pm 0.10$ & $\bf 0.74 \pm 0.10$ & $0.34 \pm 0.09$ & $0.46 \pm 0.07$ & $21.25 \pm 3.11$ \\
+          & Pairwise & - & - & - & $0.47 \pm 0.12$ & $0.38 \pm 0.13$ & $0.40 \pm 0.09$ & $34.08 \pm 8.76$ \\
+          & Triplet & - & - & - & $0.43 \pm 0.20$ & $0.40 \pm 0.14$ & $0.39 \pm 0.07$ & $39.58 \pm 15.00$ \\
+          & COAT  & $0.91 \pm 0.14$ & $0.39 \pm 0.10$ & $0.53 \pm 0.11$ & $0.53 \pm 0.36$ & $0.20 \pm 0.13$ & $0.29 \pm 0.19$ & $16.42 \pm 2.02$ \\
+          & MLLM-CD  & $\bf 0.92 \pm 0.10$ & $\bf 0.86 \pm 0.05$ & $\bf 0.89 \pm 0.06$ & $0.72 \pm 0.12$ & $\bf 0.49 \pm 0.10$ & $\bf 0.57 \pm 0.06$ & $\bf 13.42 \pm 2.68$ \\
+    \bottomrule
+    \end{tabular}}
+\label{tab:MAG}
+\end{table}
+
+
+\vspace{-5pt}
+\subsection{Experimental Setup}
+\label{sec:exp_setup}
+\vspace{-5pt}
+We construct two multimodal datasets for evaluation: (1) \textbf{Multimodal Apple Gastronome} (MAG) dataset, which is a synthetic dataset with 200 samples with 9 high-level factors, and (2) \textbf{Lung Cancer} dataset, which is a real-world dataset with 60 samples with 5 high-level factors. Please refer to Appendix \ref{sec:appen_exp_setting} for more details on the experimental settings and environment information.
+
+\textbf{Multimodal Apple Gastronome:} Following the practice in work~\cite{DBLP:conf/nips/LiuCLGCHZ24}, we generate a multimodal version of the Apple Gastronome dataset with 200 samples, where 3 visual factors (i.e., \texttt{color}, \texttt{size}, and \texttt{defects}) and 5 verbal factors (i.e., \texttt{aroma}, \texttt{taste}, \texttt{juiciness}, \texttt{nutrition}, and \texttt{recmd}). Each sample represents an apple with a specific combination of these attributes. The target variable is the overall score of the apple, which is influenced by the other factors as shown in the ground truth causal graph in Figure \ref{fig:MAG_compare} (a). The visual factors (shown as blue nodes) are represented by images of apples, which are generated by Stable Diffusion 3.5~\cite{Stabilityai2024Sd35}, while the verbal factors (shown as black nodes) are represented by a review text generated by Gemini 2.0~\cite{DBLP:journals/corr/abs-2312-11805}. 
+
+\footnotetext{Pairwise and Triplet do not involve the step of factor identification, thus metrics related to factor identification are not applicable. Instead, we use the factors discovered by META for their structure discovery.}
+
+\textbf{Lung Cancer:} We construct a real-world multimodal dataset for lung cancer diagnosis. The samples are collected from the MedPix\textsuperscript{\textregistered} database \footnote{\url{https://medpix.nlm.nih.gov/home}}. We select 60 representative lung cancer cases (e.g., Non-Small Cell Lung Cancer~\cite{Gridelli2015Non}) with 5 high-level factors. (1) verbal factors: \texttt{gender} and \texttt{age} from the demographic data; \texttt{smoking} from the history data; and (2) visual factors: \texttt{lesion} from the medical images (e.g., CT scans). The target variable is the \texttt{diagnosis} of lung cancer, which is affected by other factors in the way of the causal graph shown in Figure \ref{fig:Lung_compare} (a). More details on the dataset construction are provided in Appendix \ref{sec:appen_data}.
+
+\textbf{Baselines:} \textbf{META}~\cite{DBLP:conf/nips/LiuCLGCHZ24} performs zero-shot factor and structure proposal given only contextual information to LLM; \textbf{Pairwise}~\cite{Kiciman2023Causal} and \textbf{Triplet}~\cite{Vashishtha2025Causal} use LLM to infer causal relationships among pairwise or triplet variables; \textbf{COAT}~\cite{DBLP:conf/nips/LiuCLGCHZ24} is the state-of-the-art LLM-driven unstructured CD method and MLLMs are used to adapt it to multimodal settings. The original implementation of COAT only focuses on the discovery of Markov Blanket. We extend it to discovering the entire causal graph for fair comparison. Note that while other LLM-driven CD methods exist, e.g.,~\cite{DBLP:journals/tkde/BanCLWZC25,DBLP:journals/corr/abs-2405-01744,DBLP:journals/corr/abs-2306-16902,DBLP:journals/corr/abs-2402-01454,DBLP:journals/corr/abs-2402-01207,DBLP:journals/corr/abs-2405-13551,DBLP:journals/corr/abs-2311-11689,DBLP:journals/corr/abs-2307-02390,DBLP:conf/iclr/AbdulaalHBHIDCA24,DBLP:journals/corr/abs-2402-15301,DBLP:journals/corr/abs-2412-13667,DBLP:journals/corr/abs-2406-07378,DBLP:journals/corr/abs-2410-21141,DBLP:journals/corr/abs-2503-17569,DBLP:journals/tkde/WangBCLZC25,DBLP:journals/corr/abs-2504-13263}, they only focus on structural CD and cannot be directly adapted to unstructured multimodal data.
+
+\textbf{Metrics:} Following the common practice in CD~\cite{DBLP:journals/ijar/ZangaOS22}, we evaluate the performance of both factor identification and causal structure discovery with commonly used metrics. For factor identification, we use: (1) \textbf{Node Precision} (NP), (2) \textbf{Node Recall} (NR), and (3) \textbf{Node F1-score} (NF). For causal structure discovery, we adopt (1) \textbf{Adjacency Precision} (AP), (2) \textbf{Adjacency Recall} (AR), and (3) \textbf{Adjacency F1-score} (AF). To jointly evaluate both perspectives, we use an extended Structural Hamming Distance~\cite{DBLP:journals/ml/TsamardinosBA06} (\textbf{ESHD}), which incorporates additional penalization for mismatched nodes and edges. More details are offered in Appendix \ref{sec:appen_exp_setting}.
+
+
+\subsection{Analysis with Multimodal Apple Gastronome Dataset}
+\begin{wrapfigure}{r}{0.47\textwidth}
+    \centering
+    \vspace{-5pt}
+    \includegraphics[width=0.47\textwidth]{Figs/MAG_compare.pdf}
+    \vspace{-10pt}
+    \caption{Discovered graphs on MAG dataset.}
+    \label{fig:MAG_compare}
+    \vspace{-10pt}
+\end{wrapfigure}
+The empirical results of causal discovery on the MAG dataset are shown in Table \ref{tab:MAG} and Figure \ref{fig:MAG_compare}.
+The full comparison results are available in Appendix \ref{sec:appen_full_MAG}. MLLM-CD overall outperforms baselines in most cases. 
+
+\textbf{Factor Identification:} MLLM-CD achieves the most accurate and comprehensive factor identification in terms of quantitative metrics (NP, NR, NF) and qualitative results (Figure \ref{fig:MAG_compare} (f)). This is attributed to the contrastive factor discovery, which effectively guides the MLLM to identify factors by exploring intra-modal and inter-modal interactions. Meanwhile, we observe that MLLM-CD can achieve satisfactory factor identification performance in the first iteration, indicating the efficiency of the CFD module. In contrast, COAT fails to identify sufficient factors and has a lower recall rate. 
+
+\textbf{Structure Discovery:} MLLM-CD achieves the highest adjacency evaluation scores (AP, AR, AF) in most cases and has the lowest ESHD score, indicating that the discovered causal graph is closer to the ground truth. The improvement is mainly due to the multimodal counterfactual reasoning module, which refines the causal structure by leveraging the MLLM's knowledge and reasoning capabilities. COAT, on the other hand, can hardly determine certain causal relationships. Although META has lower factor identification performance, it successfully identifies several correct and certain causal relationships based on its general knowledge, showing the potential of causal reasoning in MLLMs.
+
+
+\subsection{Analysis with Lung Cancer Dataset}
+
+\begin{wrapfigure}{r}{0.48\textwidth}
+    \centering
+    \vspace{-5pt}
+    \includegraphics[width=0.48\textwidth]{Figs/Lung_compare.pdf}
+    \vspace{-5pt}
+    \caption{Discovered causal graphs on Lung Cancer dataset.}
+    \label{fig:Lung_compare}
+    \vspace{-10pt}
+\end{wrapfigure}
+
+Apart from the synthetic dataset, we also evaluate the performance of MLLM-CD on the real-world Lung Cancer dataset. The results are shown in Table \ref{tab:Lung} and Figure \ref{fig:Lung_compare}. Consistent with the results on the MAG dataset, MLLM-CD achieves the best quantitative performance in most cases, especially in terms of ESHD, showing the overall improvement of MLLM-CD over the baselines. The qualitative results show that MLLM-CD accurately identifies the causal relationships between all the factors and the target variable. COAT achieves comparable performance but includes incorrect directions and noisy/missing factors. Since META, Pairwise, and Triplet solely rely on MLLM's knowledge, the generated causal graphs are certain but often overly complex with multiple redundant edges. The results indicate that MLLM-CD is capable of effectively identifying the causal factors and structures in real-world multimodal datasets, demonstrating its practical applicability.
+
+\begin{table}[t]
+\centering
+\caption{Causal factor identification and structure discovery performance on the Lung Cancer dataset.\protect\footnotemark[2]}
+\resizebox{\linewidth}{!}{
+\footnotesize
+    \begin{tabular}{c|l|ccc|ccc|c}
+    \toprule
+    LLM   & \multicolumn{1}{c|}{Method} & \multicolumn{1}{c}{NP $\uparrow$} & \multicolumn{1}{c}{NR $\uparrow$} & \multicolumn{1}{c|}{NF $\uparrow$} & \multicolumn{1}{c}{AP $\uparrow$} & \multicolumn{1}{c}{AR $\uparrow$} & \multicolumn{1}{c|}{AF $\uparrow$} & \multicolumn{1}{c}{ESHD $\downarrow$} \\
+    \midrule
+    \multirow{5}[1]{*}{GPT-4o} & META  & $0.33 \pm 0.05$ & $0.60 \pm 0.00$ & $0.42 \pm 0.04$ & $\bf 1.00 \pm 0.00$ & $0.50 \pm 0.00$ & $0.67 \pm 0.00$ & $21.67 \pm 4.62$ \\
+         & Pairwise & - & - & - & $0.67 \pm 0.00$ & $0.50 \pm 0.00$ & $0.57 \pm 0.00$ & $36.33 \pm 10.21$ \\
+          & Triplet & - & - & - & $0.67 \pm 0.00$ & $0.50 \pm 0.00$ & $0.57 \pm 0.00$ & $47.33 \pm 14.98$ \\
+          & COAT & $0.47 \pm 0.18$ & $0.40 \pm 0.00$ & $0.42 \pm 0.07$ & $0.33 \pm 0.58$ & $0.08 \pm 0.14$ & $0.13 \pm 0.23$ & $11.67 \pm 3.06$ \\
+          & MLLM-CD & $\bf 0.89 \pm 0.10$ & $\bf 1.00 \pm 0.00$ & $\bf 0.94 \pm 0.05$ & $0.92 \pm 0.14$ & $\bf 0.58 \pm 0.14$ & $\bf 0.69 \pm 0.05$ & $\bf 5.00 \pm 0.00$ \\ \midrule
+    \multirow{5}[0]{*}{Gemini 2.0} & META  & $0.43 \pm 0.07$ & $0.73 \pm 0.12$ & $0.54 \pm 0.08$ & $0.92 \pm 0.14$ & $0.67 \pm 0.14$ & $0.76 \pm 0.10$ & $16.00 \pm 0.00$ \\
+          & Pairwise & - & - & - & $0.56 \pm 0.10$ & $0.67 \pm 0.14$ & $0.59 \pm 0.02$ & $33.33 \pm 3.51$ \\
+          & Triplet & - & - & - & $0.56 \pm 0.10$ & $0.67 \pm 0.14$ & $0.59 \pm 0.02$ & $40.00 \pm 8.19$ \\
+          & COAT & $0.75 \pm 0.25$ & $0.47 \pm 0.12$ & $0.56 \pm 0.11$ & $\bf 1.00 \pm 0.00$ & $0.33 \pm 0.14$ & $0.49 \pm 0.15$ & $8.67 \pm 2.08$ \\
+          & MLLM-CD & $\bf 0.94 \pm 0.10$ & $\bf 1.00 \pm 0.00$ & $\bf 0.97 \pm 0.05$ & $0.92 \pm 0.14$ & $\bf 0.83 \pm 0.14$ & $\bf 0.87 \pm 0.13$ & $\bf 4.67 \pm 0.58$ \\ \midrule
+    \multirow{5}[0]{*}{LLaMA 4} & META  & $0.41 \pm 0.08$ & $0.67 \pm 0.12$ & $0.50 \pm 0.04$ & $0.72 \pm 0.25$ & $0.42 \pm 0.14$ & $0.52 \pm 0.17$ & $19.33 \pm 5.03$ \\
+          & Pairwise & - & - & - & $0.76 \pm 0.21$ & $0.58 \pm 0.14$ & $0.63 \pm 0.05$ & $32.33 \pm 17.24$ \\
+          & Triplet & - & - & - & $0.61 \pm 0.10$ & $0.58 \pm 0.14$ & $0.58 \pm 0.02$ & $36.67 \pm 20.40$ \\
+          & COAT & $0.81 \pm 0.17$ & $0.47 \pm 0.12$ & $0.58 \pm 0.08$ & $\bf 1.00 \pm 0.00$ & $0.25 \pm 0.00$ & $0.40 \pm 0.00$ & $7.67 \pm 0.58$ \\
+          & MLLM-CD & $\bf 0.82 \pm 0.02$ & $\bf 0.93 \pm 0.12$ & $\bf 0.87 \pm 0.06$ & $0.92 \pm 0.14$ & $\bf 0.67 \pm 0.14$ & $\bf 0.76 \pm 0.10$ & $\bf 5.67 \pm 0.58$ \\ \midrule
+    \multirow{5}[1]{*}{Grok-2v} & META  & $0.29 \pm 0.04$ & $0.40 \pm 0.00$ & $0.33 \pm 0.03$ & $\bf 1.00 \pm 0.00$ & $\bf 0.25 \pm 0.00$ & $\bf 0.40 \pm 0.00$ & $20.00 \pm 5.29$ \\
+          & Pairwise & - & - & - & $\bf 1.00 \pm 0.00$ & $\bf 0.25 \pm 0.00$ & $\bf 0.40 \pm 0.00$ & $28.00 \pm 8.89$ \\
+          & Triplet & - & - & - & $\bf 1.00 \pm 0.00$ & $\bf 0.25 \pm 0.00$ & $\bf 0.40 \pm 0.00$ & $31.00 \pm 8.00$ \\
+          & COAT & $0.56 \pm 0.21$ & $0.47 \pm 0.23$ & $0.51 \pm 0.22$ & $0.67 \pm 0.58$ & $0.17 \pm 0.14$ & $0.27 \pm 0.23$ & $9.67 \pm 1.53$ \\
+          & MLLM-CD & $\bf 0.87 \pm 0.12$ & $\bf 0.80 \pm 0.00$ & $\bf 0.83 \pm 0.05$ & $\bf 1.00 \pm 0.00$ & $\bf 0.25 \pm 0.00$ & $\bf 0.40 \pm 0.00$ & $\bf 6.00 \pm 1.00$ \\
+    \midrule
+    \multirow{5}[2]{*}{Average} & META  & $0.36 \pm 0.08$ & $0.60 \pm 0.15$ & $0.45 \pm 0.09$ & $0.91 \pm 0.17$ & $0.46 \pm 0.18$ & $0.59 \pm 0.17$ & $19.25 \pm 4.27$ \\
+            & Pairwise & - & - & - & $0.74 \pm 0.20$ & $0.50 \pm 0.18$ & $0.55 \pm 0.10$ & $32.50 \pm 9.97$ \\
+            & Triplet& - & - & - & $0.71 \pm 0.19$ & $0.50 \pm 0.18$ & $0.54 \pm 0.08$ & $38.75 \pm 13.36$ \\
+            & COAT  & $0.65 \pm 0.23$ & $0.45 \pm 0.12$ & $0.52 \pm 0.13$ & $0.75 \pm 0.45$ & $0.21 \pm 0.14$ & $0.32 \pm 0.21$ & $9.42 \pm 2.31$ \\
+            & MLLM-CD  & $\bf 0.88 \pm 0.09$ & $\bf 0.93 \pm 0.10$ & $\bf 0.90 \pm 0.07$ & $\bf 0.94 \pm 0.11$ & $\bf 0.58 \pm 0.25$ & $\bf 0.68 \pm 0.19$ & $\bf 5.33 \pm 0.78$ \\
+    \bottomrule
+    \end{tabular}}
+\label{tab:Lung}
+\end{table}
+
+
+\subsection{Ablation Study}
+
+We conduct an ablation study to evaluate the effectiveness of each module in MLLM-CD. We compare the full MLLM-CD with the following variants: (1) \textbf{MLLM-CD w/o Contrastive Factor Discovery} (w/o CFD): This variant does not perform contrastive factor discovery, and instead, only uses a simple method, similar to~\cite{DBLP:conf/nips/LiuCLGCHZ24}, for factor identification. (2) \textbf{MLLM-CD w/o Counterfactual Reasoning} (w/o CR): This variant only uses the contrastive factor discovery module and the causal structure discovery module. (3) \textbf{MLLM-CD w/o Both} (w/o Both): This variant only uses a simple factor identification prompt from~\cite{DBLP:conf/nips/LiuCLGCHZ24} and then performs causal structure discovery without any multimodal reasoning. The performance of these variants with Gemini 2.0 on two datasets is shown in Table \ref{tab:ablation-main}. 
+
+\begin{wraptable}{r}{0.45\textwidth}
+    \centering
+    \vspace{-5pt}
+    \caption{Ablation Study of MLLM-CD on the MAG and Lung Cancer datasets.}
+    \resizebox{\linewidth}{!}{
+    \begin{tabular}{c|c|c|c|c}
+    \toprule
+    Dataset & Variant & NF $\uparrow$   & AF $\uparrow$   & ESHD $\downarrow$ \\
+    \midrule
+    \multirow{4}[2]{*}{MAG} & w/o CFD & $0.73 \pm 0.07$ & $0.47 \pm 0.09$ & $15.00 \pm 0.00$ \\
+        & w/o CR & $0.81 \pm 0.09$ & $0.52 \pm 0.06$ & $15.67 \pm 3.51$ \\
+        & w/o Both & $0.54 \pm 0.08$ & $0.41 \pm 0.08$ & $16.33 \pm 2.08$ \\
+        & MLLM-CD & $\bf 0.87 \pm 0.03$ & $\bf 0.60 \pm 0.06$ & $\bf 14.00 \pm 3.46$ \\
+    \midrule
+    \multirow{4}[2]{*}{Lung} & w/o CFD & $0.62 \pm 0.04$ & $0.36 \pm 0.34$ & $8.00 \pm 1.00$ \\
+        & w/o CR & $0.94 \pm 0.05$ & $0.38 \pm 0.04$ & $5.33 \pm 1.53$ \\
+        & w/o Both & $0.55 \pm 0.11$ & $0.13 \pm 0.23$ & $9.67 \pm 2.31$ \\
+        & MLLM-CD & $\bf 0.97 \pm 0.05$ & $\bf 0.87 \pm 0.13$ & $\bf 4.67 \pm 0.58$ \\
+    \bottomrule
+    \end{tabular}}
+    \label{tab:ablation-main}
+\end{wraptable}
+
+Please refer to Appendix \ref{sec:appen_ablation} for the full results. One can observe that excluding either the contrastive factor discovery or the counterfactual reasoning module leads to a significant drop in performance. In specific, contrastive factor discovery shows more impact on the accuracy and completeness of factor identification. The counterfactual reasoning module, on the other hand, shows more effectiveness in refining the causal structure, as we can see from the comparison of MLLM-CD w/o CR and the full MLLM-CD. Meanwhile, it contributes to larger improvements on the relatively smaller dataset (Lung Cancer) than the larger one (MAG). This indicates the importance of introducing plausible counterfactuals based on the MLLM's knowledge and reasoning capabilities to alleviate the data scarcity issue and possible data noise. By combining both modules, they jointly contribute to the improvement of causal factor and structure discovery, demonstrating the effectiveness of MLLM-CD.
+
+
+\begin{wraptable}{r}{0.45\textwidth}
+    \centering
+    \vspace{-5pt}
+    \caption{Ablation Study of the CFD module on the MAG and Lung Cancer datasets.}
+    \resizebox{\linewidth}{!}{
+        \begin{tabular}{c|c|c|c|c}
+        \toprule
+        Dataset & Variant & NP $\uparrow$   & NR $\uparrow$   & NF $\uparrow$\\
+        \midrule
+        \multirow{5}[2]{*}{MAG} & Random & $\bf 0.94 \pm 0.10$ & $0.60 \pm 0.06$ & $0.73 \pm 0.07$ \\
+            & Simple Pair & $0.79 \pm 0.14$ & $0.70 \pm 0.13$ & $0.75 \pm 0.14$ \\
+            & Intra-modal & $0.88 \pm 0.13$ & $0.78 \pm 0.11$ & $0.82 \pm 0.12$ \\
+            & Inter-modal & $0.67 \pm 0.19$ & $0.59 \pm 0.17$ & $0.63 \pm 0.18$ \\
+            & MLLM-CD & $0.86 \pm 0.05$ & $\bf 0.89 \pm 0.00$ & $\bf 0.87 \pm 0.03$ \\
+        \midrule
+        \multirow{5}[2]{*}{Lung} & Random & $0.65 \pm 0.09$ & $0.60 \pm 0.00$ & $0.62 \pm 0.04$ \\
+            & Simple Pair & $0.50 \pm 0.00$ & $0.60 \pm 0.00$ & $0.55 \pm 0.00$ \\
+            & Intra-modal & $0.80 \pm 0.00$ & $0.80 \pm 0.00$ & $0.80 \pm 0.00$ \\
+            & Inter-modal & $0.53 \pm 0.12$ & $0.53 \pm 0.12$ & $0.53 \pm 0.12$ \\
+            & MLLM-CD & $\bf 0.94 \pm 0.10$ & $\bf 1.00 \pm 0.00$ & $\bf 0.97 \pm 0.05$ \\
+        \bottomrule
+        \end{tabular}}
+    \label{tab:ablation-cfd}
+\end{wraptable}
+
+In addition, we further evaluate the effectiveness of different sampling strategies used in our contrastive factor discovery module. We compare the following variants: (1) \textbf{Random Sampling} (Random): This variant randomly samples data points from each category of the target variable. (2) \textbf{Simple Pairwise Sampling} (Simple Pair): This variant pairs samples with the largest difference in the target variable. (3) \textbf{Intra-modal Contrastive Sampling} (Intra-modal): This variant only considers intra-modal contrastive pairs within each modality. (4) \textbf{Inter-modal Contrastive Sampling} (Inter-modal): This variant only considers inter-modal contrastive pairs across different modalities for sampling. The key quantitative results are shown in Table \ref{tab:ablation-cfd}, and we have the following observations: (1) Incorporating finer-grained signals by finding semantic-level contrastive pairs within each modality, the intra-modal contrastive sampling further improves the completeness of factor discovery. However, it often overlooks the cross-modal interactions. (2) Inter-modal contrastive sampling acts as an ideal complement to intra-modal strategy, as it examines across modalities and can effectively identify factors missed by intra-modal. Using inter-modal only has lower quantitative results, because it is prompted to emphasize factors tied to cross-modal interactions, as a complement to intra-modal strategy, rather than aiming to discover all factors. (3) By combining both intra-modal and inter-modal strategies, MLLM-CD achieves the best overall performance in factor discovery, demonstrating the effectiveness of our contrastive factor discovery module.
+
+
+
+
+
+\section{Conclusion}
+\vspace{-5pt}
+\label{sec:conclusion}
+This paper presents MLLM-CD, a novel framework for multimodal causal discovery that leverages the multimodal understanding and reasoning capabilities of MLLMs. MLLM-CD consists of three main components: (1) a contrastive factor discovery module to identify accurate and comprehensive causal factors from multimodal unstructured data in a novel multimodal contrastive manner, (2) a causal structure discovery module to learn the causal relationships among the identified factors, and (3) a multimodal counterfactual reasoning module to refine the discovered results by generating and validating counterfactual samples. We conduct extensive experiments on both synthetic and real-world multimodal datasets, demonstrating the superior performance in causal factor and structure discovery and the practical applicability of MLLM-CD. 
+
+\textbf{Limitations.} While promising, our approach faces several limitations. A primary challenge is the scarcity of large-scale, diverse benchmark datasets for multimodal causal discovery. While the datasets used in this work are thoughtfully curated, they are constrained by small sample sizes, and their ground truth causal graphs depend on domain expert knowledge. Secondly, the range of modalities MLLM-CD can effectively process is bound by the capabilities of the core MLLM, presenting challenges for integrating specialized modalities like sensor data or genomic sequences. Finally, the overall effectiveness of the proposed framework is dependent on the sophisticated reasoning and generation capabilities of MLLMs, which may still exhibit hallucinations, reflect biases from their training data, or fail to capture subtle causal nuances, despite recent advancements in model alignment.
+
+\textbf{Future Work.} These limitations open several avenues for future research. A crucial direction is the development of larger, more diverse, and rigorously annotated benchmark datasets, potentially using semi-automated annotation or simulation-based approaches, which will also allow for exploring the scalability of MLLM-CD. We will also focus on enhancing the framework to handle a wider range of modalities by developing more sophisticated multimodal fusion and cross-modal reasoning mechanisms. To address the reliance on MLLM capabilities, we plan to develop methods to rigorously validate and improve MLLM outputs within the causal discovery pipeline. This includes integrating with interventional analysis, designing uncertainty quantification for generations, and exploring techniques to mitigate biases and hallucinations specifically for causal reasoning.
+
+Please refer to Appendix \ref{sec:limitation} for more discussions on limitations and future work.
+
+\begin{ack}
+We sincerely appreciate the reviewers' valuable feedback. This work is partially supported by Australia ARC LP220100453 and ARC DP240100955. TLL is partially supported by the following Australian Research Council projects: FT220100318, DP220102121, LP220100527, LP220200949.
+\end{ack}
+
+% \clearpage
+
+\bibliographystyle{unsrtnat}
+\nocite{}
+\bibliography{references}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\input{sections/checklist.tex}
+\input{sections/appendix.tex}
+
+
+\end{document}

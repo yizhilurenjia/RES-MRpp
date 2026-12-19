@@ -1,0 +1,9 @@
+[s2-v2.2.2-mimic4-best] Loaded 7797 val7797 samples. Starting vLLM on GPU 0...
+[s2-v2.2.2-mimic4-best] vLLM READY in 37.5s! Evaluating val7797...
+[s2-v2.2.2-mimic4-best][val7797] Raw-Greedy  (630.9s): J=35.63% F1=50.33% P=52.82% R=52.88% Meds=12.40/13.07 DDI=8.15% Parse=98.35% OOV=2.12%
+[s2-v2.2.2-mimic4-best][val7797] Trie-Greedy (613.9s): J=35.63% F1=50.35% P=52.32% R=53.26% Meds=12.70/13.07 DDI=8.24% Parse=99.94% OOV=0.00%
+[s2-v2.2.2-mimic4-best][val7797] K=16+MBR (5528.3s):
+  MBR@8      : J=36.21% F1=50.93% P=53.69% R=52.98% Meds=12.37 DDI=8.08%
+  MBR@16     : J=36.34% F1=51.08% P=53.98% R=52.98% Meds=12.30 DDI=8.09%
+  Oracle     : Pass@8=41.93% (Safe=39.83%) | Pass@16=43.63% (Safe=41.19%)
+[s2-v2.2.2-mimic4-best] DONE in 113.51m.

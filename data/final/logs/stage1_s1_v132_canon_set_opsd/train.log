@@ -1,0 +1,227 @@
+Loading checkpoint shards:   0%|          | 0/2 [00:00<?, ?it/s]Loading checkpoint shards: 100%|██████████| 2/2 [00:00<00:00, 173.35it/s]
+[s1-v1.3.2-mimic4] Loading fresh Llama-3.2-3B-Instruct + LoRA(r=64) on GPU 1...
+[s1-v1.3.2-mimic4] GPU-0 vLLM 3B Engine READY!
+[s1-v1.1.0] Reusing 31153/31188 cached 3B Self-Teacher anchors -> /home/qluai/RORES-MR2_wc/runs/stage1/cache_self3b_canon_anchors_v12.jsonl
+[s1-v1.3.2-mimic4] MIMIC-IV val protocol: periodic selection on val-1000 (out of 7797), fast monitor on val-100.
+[s1-v1.3.2-mimic4] Phase 1: Running 400-step Full-Cohort Warmup (31153 anchors, w_think=1.0, w_stop=1.0)...
+[s1-v1.3.2-mimic4][Warmup   1/400] loss=0.6792 lr=5.00e-06
+[s1-v1.3.2-mimic4][Warmup  50/400] loss=0.3633 lr=9.88e-05
+[s1-v1.3.2-mimic4][Warmup 100/400] loss=0.3277 lr=9.16e-05
+[s1-v1.3.2-mimic4][Warmup 150/400] loss=0.2644 lr=7.90e-05
+[s1-v1.3.2-mimic4][Warmup 200/400] loss=0.3041 lr=6.33e-05
+[s1-v1.3.2-mimic4][Warmup 250/400] loss=0.2984 lr=4.70e-05
+[s1-v1.3.2-mimic4][Warmup 300/400] loss=0.2835 lr=3.29e-05
+[s1-v1.3.2-mimic4][Warmup 350/400] loss=0.2575 lr=2.34e-05
+[s1-v1.3.2-mimic4][Warmup 400/400] loss=0.2525 lr=2.00e-05
+[s1-v1.3.2-mimic4] Phase 1 Warmup finished in 45.00m! Evaluating Step 0 baseline...
+[s1-v1.3.2-mimic4][EVAL warmup_done s=0 val-1000] *BEST* Raw-J=21.37% | Trie-J=21.17% Trie-F1=31.72% (P=40.82%, R=32.72%) | Meds=9.9/13.1 | DDI(obs)=14.08% | RawParse=91.5% RawOOV=1.80% LenCorr=0.27 Sec2/3=98%/98% Faith=74.9% | val100 MBR@8=21.85% Pass@8=31.73% Safe@8=22.78% (383.41s)
+[s1-v1.3.2-mimic4] Phase 2: Starting Canon-Set-OPSD (4000 steps | lr=4.5e-05->3e-06, alpha=0.15, beta=0.6, gamma=0.25, proj=sigma_star, w_stop=0.8, stop_at_slot_cap=False, slot_cap_ratio=1.0)...
+[s1-v1.3.2-mimic4][Canon-OPSD   1/4000] loss=1.160 (KL=3.867, CE=0.864, Anc=0.246) | onp_J=16.6% meds=9.0 alpha=88% parse=100% | 26.7s/it | ETA=1779.9m
+[s1-v1.3.2-mimic4][Canon-OPSD  10/4000] loss=0.986 (KL=3.816, CE=0.584, Anc=0.253) | onp_J=20.4% meds=11.1 alpha=88% parse=100% | 26.8s/it | ETA=1780.1m
+[s1-v1.3.2-mimic4][Canon-OPSD  20/4000] loss=0.993 (KL=3.683, CE=0.617, Anc=0.280) | onp_J=22.2% meds=12.6 alpha=40% parse=94% | 31.6s/it | ETA=2096.5m
+[s1-v1.3.2-mimic4][Canon-OPSD  30/4000] loss=0.985 (KL=3.892, CE=0.552, Anc=0.282) | onp_J=25.0% meds=11.2 alpha=50% parse=100% | 24.3s/it | ETA=1606.1m
+[s1-v1.3.2-mimic4][Canon-OPSD  40/4000] loss=1.081 (KL=4.261, CE=0.619, Anc=0.281) | onp_J=19.4% meds=16.4 alpha=21% parse=88% | 29.8s/it | ETA=1968.1m
+[s1-v1.3.2-mimic4][Canon-OPSD  50/4000] loss=1.059 (KL=4.461, CE=0.536, Anc=0.271) | onp_J=23.2% meds=16.7 alpha=7% parse=94% | 31.4s/it | ETA=2068.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=50 val-100] Trie-J=20.05% | Trie-F1=31.10% (P=26.16%, R=49.72%) | Meds=21.8 | DDI(obs)=12.55% | Alpha=6.1% (26.0s)
+[s1-v1.3.2-mimic4][Canon-OPSD  60/4000] loss=1.101 (KL=4.563, CE=0.569, Anc=0.299) | onp_J=29.5% meds=20.0 alpha=12% parse=100% | 27.9s/it | ETA=1829.7m
+[s1-v1.3.2-mimic4][Canon-OPSD  70/4000] loss=1.133 (KL=4.391, CE=0.659, Anc=0.314) | onp_J=19.9% meds=14.9 alpha=27% parse=94% | 29.9s/it | ETA=1959.5m
+[s1-v1.3.2-mimic4][Canon-OPSD  80/4000] loss=1.071 (KL=4.373, CE=0.556, Anc=0.325) | onp_J=27.8% meds=19.5 alpha=6% parse=100% | 28.0s/it | ETA=1832.0m
+[s1-v1.3.2-mimic4][Canon-OPSD  90/4000] loss=1.129 (KL=4.445, CE=0.636, Anc=0.324) | onp_J=24.1% meds=18.6 alpha=12% parse=100% | 26.6s/it | ETA=1733.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 100/4000] loss=0.945 (KL=3.337, CE=0.612, Anc=0.311) | onp_J=27.9% meds=17.4 alpha=0% parse=88% | 34.9s/it | ETA=2265.9m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=100 val-1000] *BEST* Raw-J=26.52% | Trie-J=26.44% Trie-F1=39.68% (P=32.46%, R=64.85%) | Meds=29.5/13.1 | DDI(obs)=15.50% | RawParse=94.1% RawOOV=0.68% LenCorr=0.32 Sec2/3=100%/99% Faith=28.2% | val100 MBR@8=30.04% Pass@8=36.36% Safe@8=32.48% (414.91s)
+[s1-v1.3.2-mimic4][Canon-OPSD 110/4000] loss=1.054 (KL=4.124, CE=0.588, Anc=0.329) | onp_J=29.5% meds=23.0 alpha=0% parse=100% | 28.6s/it | ETA=1856.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 120/4000] loss=0.980 (KL=3.914, CE=0.535, Anc=0.287) | onp_J=34.0% meds=20.8 alpha=0% parse=100% | 26.4s/it | ETA=1706.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 130/4000] loss=0.909 (KL=3.380, CE=0.546, Anc=0.299) | onp_J=31.4% meds=15.1 alpha=19% parse=100% | 28.3s/it | ETA=1828.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 140/4000] loss=1.186 (KL=4.935, CE=0.612, Anc=0.317) | onp_J=28.3% meds=25.2 alpha=0% parse=100% | 26.8s/it | ETA=1726.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 150/4000] loss=1.026 (KL=4.115, CE=0.554, Anc=0.302) | onp_J=28.1% meds=17.8 alpha=0% parse=100% | 25.7s/it | ETA=1650.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=150 val-100] Trie-J=28.73% | Trie-F1=42.57% (P=38.33%, R=57.54%) | Meds=19.5 | DDI(obs)=15.16% | Alpha=1.0% (14.16s)
+[s1-v1.3.2-mimic4][Canon-OPSD 160/4000] loss=0.909 (KL=3.343, CE=0.539, Anc=0.335) | onp_J=32.6% meds=11.7 alpha=6% parse=100% | 23.1s/it | ETA=1479.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 170/4000] loss=1.117 (KL=4.523, CE=0.600, Anc=0.312) | onp_J=29.5% meds=14.8 alpha=6% parse=100% | 21.8s/it | ETA=1394.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 180/4000] loss=0.700 (KL=1.926, CE=0.552, Anc=0.321) | onp_J=20.1% meds=10.9 alpha=10% parse=62% | 31.2s/it | ETA=1987.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 190/4000] loss=1.010 (KL=3.827, CE=0.588, Anc=0.335) | onp_J=28.8% meds=13.8 alpha=6% parse=100% | 23.1s/it | ETA=1468.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 200/4000] loss=0.941 (KL=3.534, CE=0.551, Anc=0.322) | onp_J=25.3% meds=15.4 alpha=7% parse=94% | 30.2s/it | ETA=1910.2m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=200 val-1000] *BEST* Raw-J=24.05% | Trie-J=27.92% Trie-F1=41.60% (P=36.78%, R=58.01%) | Meds=20.8/13.1 | DDI(obs)=14.98% | RawParse=79.6% RawOOV=5.47% LenCorr=0.42 Sec2/3=0%/0% Faith=0.7% | val100 MBR@8=29.27% Pass@8=36.60% Safe@8=31.10% (304.03s)
+[s1-v1.3.2-mimic4][Canon-OPSD 210/4000] loss=0.914 (KL=3.473, CE=0.521, Anc=0.322) | onp_J=19.1% meds=11.2 alpha=0% parse=75% | 29.7s/it | ETA=1875.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 220/4000] loss=0.796 (KL=2.891, CE=0.486, Anc=0.281) | onp_J=32.9% meds=13.6 alpha=7% parse=94% | 31.6s/it | ETA=1991.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 230/4000] loss=0.948 (KL=3.525, CE=0.575, Anc=0.297) | onp_J=31.4% meds=15.3 alpha=0% parse=100% | 24.0s/it | ETA=1510.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 240/4000] loss=0.968 (KL=3.512, CE=0.600, Anc=0.323) | onp_J=26.0% meds=16.2 alpha=0% parse=100% | 24.9s/it | ETA=1561.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 250/4000] loss=0.937 (KL=3.536, CE=0.550, Anc=0.308) | onp_J=30.0% meds=15.2 alpha=0% parse=94% | 30.8s/it | ETA=1927.6m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=250 val-100] Trie-J=29.20% | Trie-F1=43.17% (P=38.83%, R=59.55%) | Meds=20.2 | DDI(obs)=15.26% | Alpha=0.0% (9.7s)
+[s1-v1.3.2-mimic4][Canon-OPSD 260/4000] loss=0.987 (KL=3.746, CE=0.571, Anc=0.329) | onp_J=30.5% meds=23.4 alpha=0% parse=100% | 26.3s/it | ETA=1640.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 270/4000] loss=1.032 (KL=4.123, CE=0.567, Anc=0.295) | onp_J=27.4% meds=13.1 alpha=6% parse=100% | 22.7s/it | ETA=1409.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 280/4000] loss=0.918 (KL=3.133, CE=0.608, Anc=0.334) | onp_J=28.7% meds=12.2 alpha=0% parse=94% | 30.0s/it | ETA=1858.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 290/4000] loss=0.911 (KL=3.423, CE=0.542, Anc=0.287) | onp_J=36.4% meds=15.8 alpha=0% parse=94% | 30.2s/it | ETA=1865.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 300/4000] loss=1.024 (KL=4.342, CE=0.496, Anc=0.302) | onp_J=30.3% meds=15.0 alpha=0% parse=100% | 21.8s/it | ETA=1342.7m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=300 val-1000] *BEST* Raw-J=26.80% | Trie-J=29.37% Trie-F1=43.31% (P=37.39%, R=61.53%) | Meds=21.4/13.1 | DDI(obs)=15.18% | RawParse=86.8% RawOOV=1.16% LenCorr=0.49 Sec2/3=0%/0% Faith=0.8% | val100 MBR@8=31.40% Pass@8=38.19% Safe@8=34.84% (281.22s)
+[s1-v1.3.2-mimic4][Canon-OPSD 310/4000] loss=0.991 (KL=3.849, CE=0.574, Anc=0.277) | onp_J=30.8% meds=18.3 alpha=12% parse=100% | 23.2s/it | ETA=1425.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 320/4000] loss=0.997 (KL=3.783, CE=0.578, Anc=0.329) | onp_J=32.9% meds=18.2 alpha=6% parse=100% | 23.2s/it | ETA=1422.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 330/4000] loss=0.919 (KL=3.405, CE=0.560, Anc=0.290) | onp_J=34.5% meds=16.9 alpha=0% parse=100% | 23.1s/it | ETA=1411.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 340/4000] loss=0.860 (KL=3.300, CE=0.501, Anc=0.255) | onp_J=36.2% meds=17.6 alpha=0% parse=100% | 23.6s/it | ETA=1438.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 350/4000] loss=1.041 (KL=3.834, CE=0.647, Anc=0.313) | onp_J=28.5% meds=21.8 alpha=0% parse=100% | 25.6s/it | ETA=1558.7m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=350 val-100] Trie-J=30.59% | Trie-F1=45.09% (P=41.21%, R=57.55%) | Meds=17.7 | DDI(obs)=13.02% | Alpha=0.0% (9.04s)
+[s1-v1.3.2-mimic4][Canon-OPSD 360/4000] loss=0.889 (KL=3.032, CE=0.605, Anc=0.283) | onp_J=30.1% meds=14.0 alpha=0% parse=100% | 23.8s/it | ETA=1442.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 370/4000] loss=1.095 (KL=4.344, CE=0.605, Anc=0.321) | onp_J=28.4% meds=16.1 alpha=0% parse=100% | 23.6s/it | ETA=1429.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 380/4000] loss=1.037 (KL=3.992, CE=0.602, Anc=0.308) | onp_J=30.5% meds=15.7 alpha=0% parse=100% | 24.1s/it | ETA=1453.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 390/4000] loss=0.828 (KL=2.690, CE=0.575, Anc=0.315) | onp_J=31.2% meds=9.8 alpha=6% parse=100% | 23.6s/it | ETA=1419.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 400/4000] loss=1.176 (KL=4.877, CE=0.608, Anc=0.317) | onp_J=23.9% meds=20.4 alpha=6% parse=100% | 23.9s/it | ETA=1433.4m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=400 val-1000] *BEST* Raw-J=30.26% | Trie-J=29.58% Trie-F1=43.61% (P=37.43%, R=61.07%) | Meds=21.6/13.1 | DDI(obs)=17.09% | RawParse=98.1% RawOOV=0.54% LenCorr=0.46 Sec2/3=0%/0% Faith=0.8% | val100 MBR@8=32.00% Pass@8=36.86% Safe@8=34.78% (281.49s)
+[s1-v1.3.2-mimic4][Canon-OPSD 410/4000] loss=0.828 (KL=2.723, CE=0.580, Anc=0.287) | onp_J=35.7% meds=17.2 alpha=0% parse=100% | 24.5s/it | ETA=1466.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 420/4000] loss=1.027 (KL=3.946, CE=0.596, Anc=0.311) | onp_J=32.7% meds=15.5 alpha=0% parse=100% | 21.9s/it | ETA=1308.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 430/4000] loss=0.835 (KL=2.941, CE=0.536, Anc=0.289) | onp_J=34.5% meds=14.1 alpha=0% parse=100% | 22.2s/it | ETA=1322.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 440/4000] loss=1.052 (KL=4.352, CE=0.547, Anc=0.283) | onp_J=28.8% meds=18.8 alpha=0% parse=100% | 22.8s/it | ETA=1353.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 450/4000] loss=1.004 (KL=3.962, CE=0.567, Anc=0.281) | onp_J=29.6% meds=16.4 alpha=0% parse=100% | 23.8s/it | ETA=1409.8m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=450 val-100] Trie-J=32.93% | Trie-F1=47.36% (P=45.56%, R=56.62%) | Meds=16.7 | DDI(obs)=15.21% | Alpha=3.0% (13.51s)
+[s1-v1.3.2-mimic4][Canon-OPSD 460/4000] loss=0.983 (KL=3.659, CE=0.601, Anc=0.292) | onp_J=27.9% meds=15.9 alpha=0% parse=100% | 22.3s/it | ETA=1316.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 470/4000] loss=1.002 (KL=3.952, CE=0.563, Anc=0.287) | onp_J=30.6% meds=16.8 alpha=0% parse=100% | 23.1s/it | ETA=1357.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 480/4000] loss=0.905 (KL=3.155, CE=0.592, Anc=0.305) | onp_J=30.6% meds=13.9 alpha=0% parse=100% | 22.9s/it | ETA=1344.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 490/4000] loss=0.960 (KL=3.612, CE=0.574, Anc=0.295) | onp_J=30.6% meds=18.2 alpha=0% parse=100% | 23.4s/it | ETA=1371.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 500/4000] loss=0.932 (KL=3.510, CE=0.547, Anc=0.309) | onp_J=35.3% meds=21.8 alpha=0% parse=100% | 25.1s/it | ETA=1465.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=500 val-1000] *BEST* Raw-J=30.01% | Trie-J=30.01% Trie-F1=44.18% (P=38.32%, R=61.88%) | Meds=21.5/13.1 | DDI(obs)=16.31% | RawParse=98.3% RawOOV=0.60% LenCorr=0.53 Sec2/3=0%/0% Faith=0.8% | val100 MBR@8=32.02% Pass@8=37.61% Safe@8=35.51% (239.32s)
+[s1-v1.3.2-mimic4][Canon-OPSD 510/4000] loss=0.868 (KL=2.875, CE=0.605, Anc=0.296) | onp_J=32.8% meds=18.7 alpha=0% parse=100% | 24.5s/it | ETA=1422.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 520/4000] loss=0.820 (KL=3.009, CE=0.492, Anc=0.296) | onp_J=40.4% meds=12.5 alpha=0% parse=100% | 22.3s/it | ETA=1292.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 530/4000] loss=0.885 (KL=2.988, CE=0.609, Anc=0.285) | onp_J=33.1% meds=15.3 alpha=0% parse=100% | 21.6s/it | ETA=1251.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 540/4000] loss=1.002 (KL=3.908, CE=0.562, Anc=0.314) | onp_J=33.5% meds=17.9 alpha=0% parse=100% | 21.4s/it | ETA=1236.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 550/4000] loss=1.154 (KL=4.852, CE=0.578, Anc=0.317) | onp_J=22.7% meds=18.7 alpha=0% parse=100% | 23.4s/it | ETA=1345.9m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=550 val-100] Trie-J=31.92% | Trie-F1=46.46% (P=41.77%, R=61.64%) | Meds=18.6 | DDI(obs)=15.15% | Alpha=0.0% (9.39s)
+[s1-v1.3.2-mimic4][Canon-OPSD 560/4000] loss=1.031 (KL=4.149, CE=0.562, Anc=0.285) | onp_J=31.4% meds=19.6 alpha=6% parse=100% | 23.2s/it | ETA=1332.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 570/4000] loss=0.993 (KL=3.795, CE=0.589, Anc=0.282) | onp_J=30.8% meds=17.2 alpha=0% parse=100% | 24.5s/it | ETA=1402.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 580/4000] loss=0.978 (KL=3.882, CE=0.540, Anc=0.284) | onp_J=31.6% meds=21.4 alpha=0% parse=100% | 24.7s/it | ETA=1408.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 590/4000] loss=0.973 (KL=3.836, CE=0.540, Anc=0.293) | onp_J=28.6% meds=14.4 alpha=6% parse=100% | 21.8s/it | ETA=1239.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 600/4000] loss=0.950 (KL=3.632, CE=0.562, Anc=0.272) | onp_J=34.5% meds=15.1 alpha=0% parse=100% | 22.2s/it | ETA=1257.3m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=600 val-1000] *BEST* Raw-J=33.03% | Trie-J=33.09% Trie-F1=47.38% (P=47.94%, R=53.39%) | Meds=13.7/13.1 | DDI(obs)=15.35% | RawParse=99.5% RawOOV=0.42% LenCorr=0.60 Sec2/3=0%/0% Faith=1.1% | val100 MBR@8=34.27% Pass@8=39.36% Safe@8=37.58% (186.43s)
+[s1-v1.3.2-mimic4][Canon-OPSD 610/4000] loss=0.994 (KL=3.855, CE=0.573, Anc=0.289) | onp_J=27.3% meds=13.3 alpha=0% parse=100% | 22.7s/it | ETA=1281.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 620/4000] loss=0.994 (KL=3.903, CE=0.563, Anc=0.281) | onp_J=26.1% meds=12.0 alpha=19% parse=100% | 22.3s/it | ETA=1255.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 630/4000] loss=0.809 (KL=3.083, CE=0.464, Anc=0.272) | onp_J=36.9% meds=13.0 alpha=6% parse=100% | 22.4s/it | ETA=1257.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 640/4000] loss=1.061 (KL=4.341, CE=0.573, Anc=0.265) | onp_J=28.6% meds=20.6 alpha=0% parse=100% | 25.4s/it | ETA=1422.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 650/4000] loss=1.028 (KL=4.209, CE=0.537, Anc=0.297) | onp_J=30.3% meds=15.9 alpha=6% parse=100% | 23.2s/it | ETA=1292.8m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=650 val-100] Trie-J=32.76% | Trie-F1=47.51% (P=44.30%, R=58.00%) | Meds=16.5 | DDI(obs)=16.20% | Alpha=0.0% (9.53s)
+[s1-v1.3.2-mimic4][Canon-OPSD 660/4000] loss=0.919 (KL=3.725, CE=0.481, Anc=0.287) | onp_J=33.2% meds=15.8 alpha=6% parse=100% | 22.6s/it | ETA=1257.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 670/4000] loss=0.854 (KL=3.049, CE=0.549, Anc=0.270) | onp_J=29.6% meds=14.6 alpha=0% parse=100% | 24.2s/it | ETA=1345.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 680/4000] loss=0.887 (KL=3.154, CE=0.570, Anc=0.287) | onp_J=39.2% meds=12.9 alpha=0% parse=100% | 20.0s/it | ETA=1103.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 690/4000] loss=0.846 (KL=3.009, CE=0.537, Anc=0.289) | onp_J=36.5% meds=19.4 alpha=0% parse=100% | 24.1s/it | ETA=1329.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 700/4000] loss=0.783 (KL=2.559, CE=0.551, Anc=0.275) | onp_J=34.6% meds=16.2 alpha=0% parse=100% | 23.4s/it | ETA=1288.0m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=700 val-1000] *BEST* Raw-J=33.33% | Trie-J=33.57% Trie-F1=47.84% (P=51.33%, R=50.61%) | Meds=12.6/13.1 | DDI(obs)=16.57% | RawParse=98.3% RawOOV=0.54% LenCorr=0.45 Sec2/3=0%/0% Faith=0.8% | val100 MBR@8=34.94% Pass@8=41.93% Safe@8=38.71% (207.62s)
+[s1-v1.3.2-mimic4][Canon-OPSD 710/4000] loss=0.778 (KL=2.677, CE=0.503, Anc=0.296) | onp_J=35.2% meds=9.4 alpha=0% parse=100% | 21.6s/it | ETA=1186.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 720/4000] loss=0.866 (KL=3.296, CE=0.499, Anc=0.287) | onp_J=31.3% meds=12.6 alpha=6% parse=100% | 21.1s/it | ETA=1153.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 730/4000] loss=0.908 (KL=3.472, CE=0.534, Anc=0.267) | onp_J=32.0% meds=14.5 alpha=0% parse=100% | 22.7s/it | ETA=1236.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 740/4000] loss=0.827 (KL=2.783, CE=0.560, Anc=0.295) | onp_J=37.1% meds=13.6 alpha=0% parse=100% | 21.7s/it | ETA=1180.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 750/4000] loss=0.932 (KL=3.386, CE=0.581, Anc=0.304) | onp_J=27.6% meds=16.0 alpha=6% parse=100% | 22.9s/it | ETA=1238.3m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=750 val-100] Trie-J=34.93% | Trie-F1=49.58% (P=52.25%, R=53.53%) | Meds=13.3 | DDI(obs)=17.35% | Alpha=1.0% (9.16s)
+[s1-v1.3.2-mimic4][Canon-OPSD 760/4000] loss=0.932 (KL=3.500, CE=0.557, Anc=0.292) | onp_J=31.3% meds=13.4 alpha=0% parse=100% | 20.4s/it | ETA=1100.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 770/4000] loss=0.794 (KL=2.691, CE=0.529, Anc=0.289) | onp_J=35.1% meds=14.4 alpha=0% parse=100% | 21.6s/it | ETA=1163.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 780/4000] loss=0.863 (KL=3.061, CE=0.551, Anc=0.294) | onp_J=31.6% meds=14.0 alpha=6% parse=100% | 24.1s/it | ETA=1296.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 790/4000] loss=0.759 (KL=2.483, CE=0.525, Anc=0.289) | onp_J=37.0% meds=19.5 alpha=0% parse=100% | 26.7s/it | ETA=1428.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 800/4000] loss=0.808 (KL=2.710, CE=0.548, Anc=0.289) | onp_J=35.7% meds=13.2 alpha=6% parse=100% | 21.6s/it | ETA=1152.7m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=800 val-1000] *BEST* Raw-J=33.51% | Trie-J=34.14% Trie-F1=48.66% (P=48.59%, R=54.32%) | Meds=13.6/13.1 | DDI(obs)=16.85% | RawParse=97.8% RawOOV=1.41% LenCorr=0.71 Sec2/3=0%/0% Faith=0.6% | val100 MBR@8=36.19% Pass@8=40.85% Safe@8=38.89% (211.2s)
+[s1-v1.3.2-mimic4][Canon-OPSD 810/4000] loss=0.782 (KL=2.735, CE=0.505, Anc=0.278) | onp_J=36.4% meds=13.8 alpha=0% parse=100% | 21.2s/it | ETA=1124.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 820/4000] loss=0.956 (KL=3.554, CE=0.585, Anc=0.285) | onp_J=30.9% meds=15.1 alpha=0% parse=100% | 20.7s/it | ETA=1098.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 830/4000] loss=0.964 (KL=3.832, CE=0.530, Anc=0.284) | onp_J=34.4% meds=20.2 alpha=0% parse=100% | 23.4s/it | ETA=1234.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 840/4000] loss=0.857 (KL=3.048, CE=0.537, Anc=0.309) | onp_J=28.6% meds=12.5 alpha=0% parse=100% | 21.0s/it | ETA=1107.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 850/4000] loss=0.967 (KL=3.767, CE=0.550, Anc=0.289) | onp_J=32.9% meds=16.2 alpha=0% parse=100% | 21.6s/it | ETA=1132.9m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=850 val-100] Trie-J=31.45% | Trie-F1=45.24% (P=39.67%, R=61.05%) | Meds=20.6 | DDI(obs)=18.20% | Alpha=0.0% (20.48s)
+[s1-v1.3.2-mimic4][Canon-OPSD 860/4000] loss=0.869 (KL=2.966, CE=0.586, Anc=0.291) | onp_J=34.2% meds=13.8 alpha=0% parse=100% | 23.1s/it | ETA=1211.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 870/4000] loss=0.846 (KL=3.180, CE=0.495, Anc=0.288) | onp_J=31.0% meds=10.4 alpha=6% parse=100% | 19.4s/it | ETA=1012.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 880/4000] loss=0.948 (KL=3.857, CE=0.497, Anc=0.284) | onp_J=31.4% meds=19.1 alpha=0% parse=100% | 21.8s/it | ETA=1135.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 890/4000] loss=1.065 (KL=4.395, CE=0.555, Anc=0.290) | onp_J=29.1% meds=22.1 alpha=0% parse=100% | 22.6s/it | ETA=1171.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 900/4000] loss=0.898 (KL=3.142, CE=0.592, Anc=0.287) | onp_J=33.5% meds=14.8 alpha=0% parse=100% | 23.0s/it | ETA=1187.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=900 val-1000] *BEST* Raw-J=34.34% | Trie-J=34.61% Trie-F1=49.22% (P=51.32%, R=52.59%) | Meds=12.2/13.1 | DDI(obs)=16.24% | RawParse=98.9% RawOOV=0.71% LenCorr=0.69 Sec2/3=0%/0% Faith=0.9% | val100 MBR@8=34.82% Pass@8=39.75% Safe@8=37.17% (168.84s)
+[s1-v1.3.2-mimic4][Canon-OPSD 910/4000] loss=0.996 (KL=3.806, CE=0.580, Anc=0.308) | onp_J=29.5% meds=17.9 alpha=0% parse=100% | 24.4s/it | ETA=1257.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 920/4000] loss=0.873 (KL=3.349, CE=0.506, Anc=0.269) | onp_J=30.0% meds=12.2 alpha=6% parse=100% | 20.4s/it | ETA=1044.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 930/4000] loss=0.923 (KL=3.290, CE=0.589, Anc=0.305) | onp_J=24.6% meds=11.6 alpha=19% parse=100% | 24.8s/it | ETA=1270.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 940/4000] loss=0.825 (KL=2.923, CE=0.540, Anc=0.251) | onp_J=36.6% meds=15.4 alpha=0% parse=100% | 24.4s/it | ETA=1242.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 950/4000] loss=0.906 (KL=3.448, CE=0.528, Anc=0.286) | onp_J=36.6% meds=13.8 alpha=6% parse=100% | 20.0s/it | ETA=1016.3m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=950 val-100] Trie-J=32.83% | Trie-F1=47.63% (P=43.86%, R=60.76%) | Meds=20.5 | DDI(obs)=17.13% | Alpha=1.0% (16.29s)
+[s1-v1.3.2-mimic4][Canon-OPSD 960/4000] loss=0.824 (KL=2.680, CE=0.580, Anc=0.294) | onp_J=28.1% meds=11.8 alpha=6% parse=100% | 21.7s/it | ETA=1100.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 970/4000] loss=0.940 (KL=3.525, CE=0.558, Anc=0.305) | onp_J=35.2% meds=22.1 alpha=0% parse=100% | 24.8s/it | ETA=1253.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 980/4000] loss=0.837 (KL=3.065, CE=0.509, Anc=0.285) | onp_J=33.9% meds=13.7 alpha=6% parse=100% | 20.9s/it | ETA=1052.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 990/4000] loss=0.891 (KL=3.378, CE=0.522, Anc=0.287) | onp_J=29.8% meds=9.2 alpha=0% parse=100% | 21.1s/it | ETA=1056.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1000/4000] loss=0.666 (KL=2.136, CE=0.459, Anc=0.279) | onp_J=41.2% meds=9.2 alpha=6% parse=100% | 22.9s/it | ETA=1143.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1000 val-1000] Raw-J=33.37% | Trie-J=33.57% Trie-F1=47.70% (P=52.57%, R=49.09%) | Meds=12.8/13.1 | DDI(obs)=14.94% | RawParse=96.6% RawOOV=1.90% LenCorr=0.39 Sec2/3=0%/0% Faith=1.1% | val100 MBR@8=35.72% Pass@8=41.68% Safe@8=38.72% (245.52s)
+[s1-v1.3.2-mimic4][EarlyStop s=1000] best=34.61% ref=34.61% no-gain evals=0/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1010/4000] loss=0.909 (KL=3.306, CE=0.561, Anc=0.305) | onp_J=28.8% meds=13.8 alpha=0% parse=100% | 21.4s/it | ETA=1066.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1020/4000] loss=0.770 (KL=2.538, CE=0.528, Anc=0.290) | onp_J=35.7% meds=12.0 alpha=6% parse=100% | 23.3s/it | ETA=1156.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1030/4000] loss=0.684 (KL=2.115, CE=0.495, Anc=0.279) | onp_J=36.8% meds=10.8 alpha=12% parse=100% | 22.4s/it | ETA=1107.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1040/4000] loss=0.802 (KL=2.647, CE=0.543, Anc=0.315) | onp_J=33.1% meds=15.4 alpha=6% parse=100% | 23.5s/it | ETA=1157.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 1050/4000] loss=0.747 (KL=2.378, CE=0.529, Anc=0.292) | onp_J=31.6% meds=10.1 alpha=6% parse=100% | 23.6s/it | ETA=1159.8m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1050 val-100] Trie-J=33.66% | Trie-F1=47.71% (P=56.33%, R=46.01%) | Meds=10.8 | DDI(obs)=13.25% | Alpha=3.0% (9.2s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1060/4000] loss=0.791 (KL=2.797, CE=0.497, Anc=0.293) | onp_J=32.7% meds=14.5 alpha=0% parse=100% | 23.7s/it | ETA=1159.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1070/4000] loss=0.923 (KL=3.611, CE=0.504, Anc=0.319) | onp_J=28.8% meds=11.2 alpha=0% parse=100% | 21.5s/it | ETA=1050.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 1080/4000] loss=0.849 (KL=3.224, CE=0.495, Anc=0.274) | onp_J=32.7% meds=10.6 alpha=0% parse=100% | 21.3s/it | ETA=1037.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1090/4000] loss=0.893 (KL=3.468, CE=0.506, Anc=0.278) | onp_J=32.6% meds=17.8 alpha=0% parse=100% | 25.9s/it | ETA=1254.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1100/4000] loss=0.662 (KL=2.257, CE=0.428, Anc=0.268) | onp_J=46.9% meds=16.9 alpha=0% parse=100% | 24.1s/it | ETA=1164.3m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1100 val-1000] Raw-J=33.34% | Trie-J=33.48% Trie-F1=47.93% (P=43.50%, R=60.17%) | Meds=19.0/13.1 | DDI(obs)=16.74% | RawParse=96.7% RawOOV=1.15% LenCorr=0.64 Sec2/3=0%/0% Faith=0.8% | val100 MBR@8=33.39% Pass@8=39.17% Safe@8=36.34% (252.32s)
+[s1-v1.3.2-mimic4][EarlyStop s=1100] best=34.61% ref=34.61% no-gain evals=1/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1110/4000] loss=1.054 (KL=4.469, CE=0.516, Anc=0.296) | onp_J=27.3% meds=20.1 alpha=0% parse=100% | 22.0s/it | ETA=1057.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1120/4000] loss=0.896 (KL=3.417, CE=0.520, Anc=0.286) | onp_J=26.8% meds=16.4 alpha=0% parse=88% | 32.0s/it | ETA=1534.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1130/4000] loss=0.847 (KL=3.420, CE=0.444, Anc=0.269) | onp_J=39.2% meds=11.6 alpha=0% parse=100% | 20.5s/it | ETA=979.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1140/4000] loss=0.949 (KL=3.506, CE=0.582, Anc=0.294) | onp_J=32.1% meds=13.9 alpha=0% parse=100% | 24.1s/it | ETA=1146.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 1150/4000] loss=0.963 (KL=3.600, CE=0.590, Anc=0.276) | onp_J=29.5% meds=19.0 alpha=0% parse=100% | 26.6s/it | ETA=1261.7m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1150 val-100] Trie-J=34.05% | Trie-F1=48.91% (P=47.79%, R=56.68%) | Meds=15.0 | DDI(obs)=18.05% | Alpha=0.0% (9.25s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1160/4000] loss=0.840 (KL=2.961, CE=0.541, Anc=0.286) | onp_J=33.3% meds=13.2 alpha=6% parse=100% | 24.3s/it | ETA=1150.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 1170/4000] loss=0.818 (KL=2.882, CE=0.517, Anc=0.304) | onp_J=36.4% meds=18.8 alpha=0% parse=100% | 23.3s/it | ETA=1099.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1180/4000] loss=0.833 (KL=2.905, CE=0.533, Anc=0.309) | onp_J=34.6% meds=9.9 alpha=6% parse=100% | 22.0s/it | ETA=1035.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1190/4000] loss=0.710 (KL=2.268, CE=0.492, Anc=0.301) | onp_J=35.5% meds=10.0 alpha=6% parse=100% | 22.7s/it | ETA=1063.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1200/4000] loss=0.651 (KL=2.200, CE=0.422, Anc=0.272) | onp_J=40.5% meds=9.9 alpha=6% parse=100% | 23.3s/it | ETA=1085.3m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1200 val-1000] Raw-J=32.73% | Trie-J=33.03% Trie-F1=47.05% (P=52.83%, R=48.16%) | Meds=14.0/13.1 | DDI(obs)=15.04% | RawParse=95.4% RawOOV=2.37% LenCorr=0.31 Sec2/3=0%/0% Faith=0.7% | val100 MBR@8=33.94% Pass@8=38.97% Safe@8=37.53% (264.46s)
+[s1-v1.3.2-mimic4][EarlyStop s=1200] best=34.61% ref=34.61% no-gain evals=2/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1210/4000] loss=0.809 (KL=3.047, CE=0.475, Anc=0.267) | onp_J=39.9% meds=13.8 alpha=0% parse=100% | 24.1s/it | ETA=1120.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1220/4000] loss=0.702 (KL=2.304, CE=0.482, Anc=0.270) | onp_J=35.2% meds=13.4 alpha=0% parse=100% | 27.0s/it | ETA=1250.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1230/4000] loss=0.837 (KL=3.110, CE=0.506, Anc=0.268) | onp_J=33.0% meds=11.5 alpha=0% parse=100% | 23.1s/it | ETA=1065.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1240/4000] loss=0.871 (KL=3.175, CE=0.542, Anc=0.279) | onp_J=28.7% meds=10.9 alpha=0% parse=100% | 19.9s/it | ETA=917.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1250/4000] loss=0.690 (KL=2.382, CE=0.453, Anc=0.244) | onp_J=42.5% meds=12.1 alpha=0% parse=100% | 22.8s/it | ETA=1046.8m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1250 val-100] Trie-J=34.57% | Trie-F1=49.24% (P=47.57%, R=57.41%) | Meds=15.9 | DDI(obs)=16.97% | Alpha=0.0% (9.53s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1260/4000] loss=0.930 (KL=3.548, CE=0.545, Anc=0.284) | onp_J=33.4% meds=17.1 alpha=0% parse=100% | 23.0s/it | ETA=1051.0m
+[s1-v1.3.2-mimic4][Canon-OPSD 1270/4000] loss=0.803 (KL=2.900, CE=0.492, Anc=0.288) | onp_J=33.5% meds=18.8 alpha=0% parse=100% | 25.4s/it | ETA=1154.7m
+[s1-v1.3.2-mimic4][Canon-OPSD 1280/4000] loss=0.810 (KL=2.667, CE=0.560, Anc=0.297) | onp_J=35.9% meds=16.1 alpha=0% parse=100% | 24.6s/it | ETA=1113.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 1290/4000] loss=0.697 (KL=2.245, CE=0.488, Anc=0.271) | onp_J=38.1% meds=11.6 alpha=0% parse=100% | 22.2s/it | ETA=1002.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1300/4000] loss=0.746 (KL=2.397, CE=0.522, Anc=0.294) | onp_J=29.1% meds=9.2 alpha=0% parse=100% | 21.9s/it | ETA=987.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1300 val-1000] Raw-J=33.79% | Trie-J=33.64% Trie-F1=47.76% (P=53.11%, R=49.04%) | Meds=13.9/13.1 | DDI(obs)=14.88% | RawParse=97.2% RawOOV=1.40% LenCorr=0.36 Sec2/3=0%/0% Faith=1.2% | val100 MBR@8=35.29% Pass@8=41.40% Safe@8=38.12% (267.87s)
+[s1-v1.3.2-mimic4][EarlyStop s=1300] best=34.61% ref=34.61% no-gain evals=3/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1310/4000] loss=0.962 (KL=3.463, CE=0.615, Anc=0.295) | onp_J=31.5% meds=14.9 alpha=0% parse=100% | 23.0s/it | ETA=1031.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1320/4000] loss=0.964 (KL=3.929, CE=0.502, Anc=0.292) | onp_J=27.9% meds=11.2 alpha=12% parse=100% | 23.0s/it | ETA=1027.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1330/4000] loss=0.667 (KL=2.024, CE=0.487, Anc=0.284) | onp_J=43.8% meds=9.4 alpha=0% parse=100% | 22.2s/it | ETA=986.4m
+[s1-v1.3.2-mimic4][Canon-OPSD 1340/4000] loss=0.761 (KL=2.431, CE=0.543, Anc=0.283) | onp_J=37.9% meds=13.8 alpha=0% parse=100% | 24.5s/it | ETA=1085.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1350/4000] loss=0.962 (KL=3.689, CE=0.574, Anc=0.257) | onp_J=35.1% meds=18.3 alpha=0% parse=100% | 22.4s/it | ETA=991.4m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1350 val-100] Trie-J=34.09% | Trie-F1=48.46% (P=46.21%, R=56.99%) | Meds=17.4 | DDI(obs)=16.66% | Alpha=1.0% (19.1s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1360/4000] loss=0.793 (KL=2.661, CE=0.521, Anc=0.325) | onp_J=37.9% meds=16.5 alpha=0% parse=100% | 25.6s/it | ETA=1126.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1370/4000] loss=0.854 (KL=3.372, CE=0.469, Anc=0.268) | onp_J=34.0% meds=15.9 alpha=6% parse=100% | 23.3s/it | ETA=1022.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1380/4000] loss=0.709 (KL=2.498, CE=0.443, Anc=0.273) | onp_J=44.0% meds=17.9 alpha=0% parse=100% | 23.1s/it | ETA=1007.9m
+[s1-v1.3.2-mimic4][Canon-OPSD 1390/4000] loss=1.025 (KL=4.290, CE=0.521, Anc=0.274) | onp_J=25.9% meds=15.1 alpha=0% parse=100% | 21.5s/it | ETA=935.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1400/4000] loss=0.639 (KL=1.879, CE=0.480, Anc=0.277) | onp_J=36.5% meds=8.1 alpha=19% parse=100% | 21.1s/it | ETA=912.6m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1400 val-1000] Raw-J=32.59% | Trie-J=32.68% Trie-F1=46.75% (P=55.99%, R=44.55%) | Meds=9.2/13.1 | DDI(obs)=16.22% | RawParse=98.0% RawOOV=1.07% LenCorr=0.62 Sec2/3=0%/0% Faith=1.2% | val100 MBR@8=33.99% Pass@8=40.82% Safe@8=37.91% (182.41s)
+[s1-v1.3.2-mimic4][EarlyStop s=1400] best=34.61% ref=34.61% no-gain evals=4/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1410/4000] loss=0.747 (KL=2.633, CE=0.475, Anc=0.267) | onp_J=39.0% meds=10.6 alpha=0% parse=100% | 22.0s/it | ETA=950.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1420/4000] loss=0.748 (KL=2.551, CE=0.498, Anc=0.267) | onp_J=37.0% meds=13.3 alpha=0% parse=100% | 23.5s/it | ETA=1011.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1430/4000] loss=0.825 (KL=3.182, CE=0.461, Anc=0.283) | onp_J=39.1% meds=14.9 alpha=0% parse=100% | 23.6s/it | ETA=1011.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1440/4000] loss=0.876 (KL=3.185, CE=0.546, Anc=0.284) | onp_J=30.3% meds=16.7 alpha=0% parse=100% | 26.0s/it | ETA=1111.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1450/4000] loss=0.873 (KL=3.321, CE=0.496, Anc=0.307) | onp_J=33.6% meds=18.7 alpha=0% parse=100% | 25.1s/it | ETA=1068.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1450 val-100] Trie-J=35.45% | Trie-F1=50.42% (P=46.73%, R=61.48%) | Meds=16.9 | DDI(obs)=15.87% | Alpha=1.0% (9.56s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1460/4000] loss=0.888 (KL=3.625, CE=0.461, Anc=0.271) | onp_J=31.2% meds=12.1 alpha=0% parse=100% | 21.4s/it | ETA=904.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1470/4000] loss=0.914 (KL=3.536, CE=0.529, Anc=0.267) | onp_J=32.1% meds=19.6 alpha=0% parse=100% | 23.1s/it | ETA=972.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1480/4000] loss=0.920 (KL=3.774, CE=0.481, Anc=0.260) | onp_J=32.0% meds=11.9 alpha=0% parse=100% | 20.2s/it | ETA=848.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1490/4000] loss=0.865 (KL=3.496, CE=0.459, Anc=0.262) | onp_J=37.3% meds=16.3 alpha=0% parse=100% | 24.2s/it | ETA=1014.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1500/4000] loss=0.922 (KL=3.623, CE=0.514, Anc=0.281) | onp_J=26.9% meds=16.1 alpha=0% parse=100% | 25.2s/it | ETA=1052.1m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1500 val-1000] Raw-J=34.48% | Trie-J=34.60% Trie-F1=49.31% (P=45.24%, R=60.44%) | Meds=16.0/13.1 | DDI(obs)=16.33% | RawParse=98.4% RawOOV=0.96% LenCorr=0.74 Sec2/3=0%/0% Faith=1.2% | val100 MBR@8=34.45% Pass@8=39.69% Safe@8=37.89% (216.58s)
+[s1-v1.3.2-mimic4][EarlyStop s=1500] best=34.61% ref=34.61% no-gain evals=5/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4][Canon-OPSD 1510/4000] loss=0.911 (KL=3.490, CE=0.532, Anc=0.275) | onp_J=31.7% meds=17.2 alpha=0% parse=100% | 22.7s/it | ETA=943.6m
+[s1-v1.3.2-mimic4][Canon-OPSD 1520/4000] loss=0.947 (KL=3.768, CE=0.520, Anc=0.279) | onp_J=34.7% meds=12.0 alpha=6% parse=100% | 21.2s/it | ETA=878.2m
+[s1-v1.3.2-mimic4][Canon-OPSD 1530/4000] loss=0.839 (KL=3.096, CE=0.504, Anc=0.287) | onp_J=38.0% meds=15.7 alpha=6% parse=100% | 24.4s/it | ETA=1004.3m
+[s1-v1.3.2-mimic4][Canon-OPSD 1540/4000] loss=0.834 (KL=3.134, CE=0.496, Anc=0.263) | onp_J=39.2% meds=15.6 alpha=0% parse=100% | 23.2s/it | ETA=950.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1550/4000] loss=0.855 (KL=3.240, CE=0.505, Anc=0.263) | onp_J=31.4% meds=14.2 alpha=0% parse=100% | 22.3s/it | ETA=912.5m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1550 val-100] Trie-J=33.91% | Trie-F1=48.62% (P=44.59%, R=60.55%) | Meds=16.8 | DDI(obs)=18.04% | Alpha=0.0% (8.93s)
+[s1-v1.3.2-mimic4][Canon-OPSD 1560/4000] loss=0.695 (KL=2.345, CE=0.465, Anc=0.258) | onp_J=45.1% meds=14.9 alpha=0% parse=100% | 23.1s/it | ETA=937.8m
+[s1-v1.3.2-mimic4][Canon-OPSD 1570/4000] loss=0.785 (KL=2.930, CE=0.471, Anc=0.252) | onp_J=40.1% meds=15.5 alpha=0% parse=100% | 23.5s/it | ETA=951.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1580/4000] loss=0.952 (KL=3.773, CE=0.526, Anc=0.284) | onp_J=31.3% meds=15.0 alpha=0% parse=100% | 23.1s/it | ETA=932.1m
+[s1-v1.3.2-mimic4][Canon-OPSD 1590/4000] loss=0.973 (KL=3.797, CE=0.561, Anc=0.267) | onp_J=31.6% meds=14.9 alpha=0% parse=100% | 25.2s/it | ETA=1010.5m
+[s1-v1.3.2-mimic4][Canon-OPSD 1600/4000] loss=1.004 (KL=3.894, CE=0.583, Anc=0.283) | onp_J=27.9% meds=13.8 alpha=6% parse=100% | 22.5s/it | ETA=898.7m
+[s1-v1.3.2-mimic4][EVAL canon_set_opsd s=1600 val-1000] *BEST* Raw-J=34.76% | Trie-J=34.72% Trie-F1=49.37% (P=46.98%, R=57.68%) | Meds=15.1/13.1 | DDI(obs)=16.21% | RawParse=98.3% RawOOV=1.44% LenCorr=0.65 Sec2/3=5%/5% Faith=2.7% | val100 MBR@8=34.95% Pass@8=39.46% Safe@8=36.23% (239.77s)
+[s1-v1.3.2-mimic4][EarlyStop s=1600] best=34.72% ref=34.61% no-gain evals=6/6 (min_delta=0.15pt)
+[s1-v1.3.2-mimic4] Converged: stopping Phase 2 early at step 1600/4000.
+[s1-v1.3.2-mimic4] Running val-1000 Stage 1 Upper-Bound Audit on BEST ckpt (canon_set_opsd_step1600)...
+[s1-v1.3.2-mimic4] STAGE 1 CEILING AUDIT (canon_set_opsd_step1600):
+  Raw-Greedy : J=34.73% F1=49.21% DDI=16.06%
+  Trie-Greedy: J=34.80% F1=49.39% DDI=16.20%
+  MBR@8      : J=35.79% F1=50.41% DDI=16.24%
+  MBR@16     : J=35.82% F1=50.45% DDI=16.14%
+  Oracle Upper Bounds: Pass@8=40.22% (Safe=36.95%) | Pass@16=41.86% (Safe=37.31%)
+[s1-v1.3.2-mimic4] Done in 777.16m.
