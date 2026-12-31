@@ -119,8 +119,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--model-path",
-        type=str,
-        default="/home/qluai/RORES-MR2_wc/models/Llama-3.2-3B-Instruct",
+        type=str
     )
     parser.add_argument("--host", type=str, default="127.0.0.1")
     parser.add_argument("--port", type=int, default=29588)
