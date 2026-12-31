@@ -1,9 +1,0 @@
-[s2-v2.2.2-mimic4-best] Loaded 7797 test7797 samples. Starting vLLM on GPU 0...
-[s2-v2.2.2-mimic4-best] vLLM READY in 40.5s! Evaluating test7797...
-[s2-v2.2.2-mimic4-best][test7797] Raw-Greedy  (648.3s): J=35.27% F1=49.93% P=52.31% R=52.79% Meds=12.26/12.75 DDI=8.22% Parse=98.45% OOV=1.92%
-[s2-v2.2.2-mimic4-best][test7797] Trie-Greedy (606.6s): J=35.24% F1=49.94% P=51.84% R=53.14% Meds=12.53/12.75 DDI=8.28% Parse=99.94% OOV=0.00%
-[s2-v2.2.2-mimic4-best][test7797] K=16+MBR (5486.6s):
-  MBR@8      : J=35.76% F1=50.46% P=53.07% R=52.89% Meds=12.19 DDI=8.19%
-  MBR@16     : J=35.92% F1=50.64% P=53.44% R=52.92% Meds=12.12 DDI=8.16%
-  Oracle     : Pass@8=41.59% (Safe=39.46%) | Pass@16=43.31% (Safe=40.74%)
-[s2-v2.2.2-mimic4-best] DONE in 113.03m.
