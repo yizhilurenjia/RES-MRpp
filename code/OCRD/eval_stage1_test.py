@@ -98,7 +98,7 @@ def main() -> None:
     parser.add_argument("--version-tag", type=str, required=True)
     parser.add_argument("--ckpt-dir", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, required=True)
-    parser.add_argument("--project-root", type=Path, default=Path("/home/qluai/RORES-MR2_wc"))
+    parser.add_argument("--project-root", type=Path)
     parser.add_argument("--split", type=str, default="test", choices=["test", "val"])
     parser.add_argument("--gpu", type=str, default="0")
     parser.add_argument("--vllm-port", type=int, default=29595)
