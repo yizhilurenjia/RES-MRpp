@@ -34,8 +34,6 @@ cd RES-MRpp
 
 ### 2. Environment Requirements
 
-All experiments were verified with **Python 3.12** and **PyTorch 2.8** (CUDA-enabled GPUs; our experiments used NVIDIA RTX 5090 32 GB GPUs):
-
 ```shell
 conda create -n resmrpp python=3.12 -y
 conda activate resmrpp
