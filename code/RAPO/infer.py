@@ -1,17 +1,3 @@
-#!/usr/bin/env python3
-"""Greedy reasoning and duplicate-free Trie-Greedy inference for RES-MR++.
-
-Example from the project root:
-    python scripts/infer.py --checkpoint runs/stage2/slot-0.25/best_ckpt \
-        --limit 1 --output predictions.jsonl
-
-Use --output-dir DIR in place of --output FILE for one Trie-Greedy pass and
-Jaccard, F1, DDI and F_AS evaluation. Set --seed N to choose the seed (default 42).
-Input: MIMIC-format JSONL or one JSON object. Only structured student fields are used.
-Output: one JSON object per visit. Check valid before consuming medications.
-GPU uses the same local vLLM engine as Stage 2, without opening an HTTP port.
-CPU uses Transformers with the same tokenizer and incremental trie constraints.
-"""
 from __future__ import annotations
 
 import argparse
@@ -29,8 +15,8 @@ sys.path.insert(0, str(ROOT))
 from src.data.prompt_builder import build_student_messages, render_chat_prompt
 from src.format.parser import MedVocab, parse_generation
 
-TEST = ROOT / "data/mimic3/can0.2_ddi10/sft_training_data_test.jsonl"
-META = ROOT / "data/mimic3/meta"
+TEST = ROOT / ""
+META = ROOT / ""
 FIELDS = ("curr_demographics", "curr_diagnosis", "curr_procedures", "curr_note",
           "history_drugs", "history_text")
 STOP_IDS = [128001, 128008, 128009]  # Llama 3 end-of-text, end-of-message, end-of-turn
@@ -165,27 +151,10 @@ def main():
     parser.add_argument("--structured-reconcile", action=argparse.BooleanOptionalAction,
                         default=None, help="Defaults to the training run's setting when available")
     args = parser.parse_args()
-    if args.offset < 0 or (args.limit is not None and args.limit <= 0) or args.batch_size <= 0:
-        parser.error("Use a nonnegative offset and positive limit and batch size.")
-    if not 0 < args.max_new_tokens < args.max_model_len or not 0 < args.gpu_memory_utilization <= 1:
-        parser.error("Check max-new-tokens, max-model-len and gpu-memory-utilization.")
-    if not 0 <= args.seed < 2**31:
-        parser.error("--seed must be an integer from 0 to 2147483647.")
-    if args.output_dir and args.output_dir.exists() and any(args.output_dir.iterdir()):
-        parser.error("Choose a fresh --output-dir for this run.")
-    if args.output and args.output.exists():
-        parser.error(f"Output exists. Choose a new path: {args.output}")
     args.checkpoint = args.checkpoint.resolve()
     ckpt = args.checkpoint
-    if (ckpt / "answer_only.json").exists():
-        parser.error("This inference method requires an explicit-reasoning checkpoint.")
-    if not (ckpt / "adapter_config.json").is_file() or not any(
-            (ckpt / name).is_file() for name in ("adapter_model.safetensors", "adapter_model.bin")):
-        parser.error(f"Missing LoRA configuration or weights in {ckpt}")
     adapter = json.loads((ckpt / "adapter_config.json").read_text())
-    model_path = ROOT / "models/Llama-3.2-3B-Instruct"
-    if Path(adapter["base_model_name_or_path"]).name != model_path.name:
-        parser.error(f"Expected a LoRA adapter for {model_path.name}")
+    model_path = ROOT / ""
     structured = args.structured_reconcile
     if structured is None:
         run_config = ckpt.parent / "config.json"

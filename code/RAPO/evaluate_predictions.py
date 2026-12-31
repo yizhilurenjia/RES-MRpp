@@ -1,9 +1,3 @@
-#!/usr/bin/env python3
-"""Score the single run saved by infer.py --output-dir DIR.
-
-Re-evaluate without generating again:
-    python scripts/evaluate_predictions.py --output-dir DIR
-"""
 from __future__ import annotations
 
 import argparse

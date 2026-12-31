@@ -1,16 +1,3 @@
-#!/usr/bin/env python3
-"""Pure Single-Head Autoregressive Stage 2 Set-RAPO Trainer (`s2-v2.1.0+`).
-
-Upgrades over `run_s2_v20_rapo_ar.py`:
-  1. Self-managed GPU-0 `vllm_lora_server.py` lifecycle (clean `try...finally` teardown).
-  2. Full Stage 1 `s1-v1.3.x` alignment: `structured_reconcile=True`, `max_prompt_tokens=3100`,
-     `alpha_order_bonus=0.0`, and chunked vLLM requests (`chunk_size=256`).
-  3. Stable Set-RAPO defaults from `docs/pure_ar_set_opsd_rapo_design.md`:
-     `ppo_epochs=1`, `lr=5e-6`, `beta_kl=0.04`, `w_think=0.05`, `rollout_temp=0.75`.
-  4. Evaluates `Raw-Greedy`, `Trie-Greedy`, and `MBR@8` (`val-100` mid-run + full `val-790`
-     final audit on best feasible / best overall checkpoint).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -284,7 +271,7 @@ def clipping_multiplier(value: str) -> float:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Pure Autoregressive Stage 2 Set-RAPO Trainer")
+    parser = argparse.ArgumentParser(description="")
     parser.add_argument("--version-tag", type=str)
     parser.add_argument("--project-root", type=Path)
     parser.add_argument(
