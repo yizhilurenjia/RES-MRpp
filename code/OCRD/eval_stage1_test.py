@@ -1,6 +1,3 @@
-#!/usr/bin/env python3
-"""Standalone Stage 1 test-789 evaluation matching the exact val-790 Ceiling Audit protocol."""
-
 from __future__ import annotations
 
 import argparse
@@ -115,9 +112,9 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     assert (ckpt_dir / "adapter_config.json").exists(), f"Missing adapter in {ckpt_dir}"
 
-    meta_dir = root / "data/eicu/eicu"
-    data_file = root / f"data/eicu/can0.2_ddi10/sft_training_data_{args.split}.jsonl"
-    llama3_path = root / "models/Llama-3.2-3B-Instruct"
+    meta_dir = root / ""
+    data_file = root / f"data/mimic/can0.2_ddi10/sft_training_data_{args.split}.jsonl"
+    llama3_path = root / ""
 
     with open(data_file, "r", encoding="utf-8") as f:
         records = [json.loads(line) for line in f if line.strip()]

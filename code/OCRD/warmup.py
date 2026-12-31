@@ -1,28 +1,3 @@
-#!/usr/bin/env python3
-"""Lightweight 150-step Stage 1 Self-Teacher Format & Vocab Warmup (`s1-warmup`).
-
-Follows Stage 1 Design Doc §5 Gate 1:
-- Uses ONLY `Llama-3.2-3B-Instruct` privileged self-teacher on a small seeded slice
-  (`320` records) of `train` (`sft_training_data_train.jsonl`) — zero external teacher,
-  zero legacy 15-step XML `output`, zero `val`/`test` data in training!
-- Reuses cached `warmup_samples.jsonl` if already generated.
-- Keeps the original training algorithm and all training argument defaults unchanged.
-- Evaluates a fixed seeded subset of 100 validation samples using student-only greedy
-  generation every `--eval-every` updates and at the final update; step 0 is skipped.
-  Validation never backpropagates;
-  model training mode and Python/PyTorch RNG states are restored afterwards.
-- Saves only `best_adapter/` on higher validation Jaccard (F1 breaks exact ties),
-  overwriting the previous best; no separate final checkpoint is saved.
-  The saved weights have completed `best_step` optimizer updates.
-- Writes `loss_history.csv`, `loss_curve.svg`, `best_metrics.json`, and
-  `val_history.csv/json`. The loss curve still shows training loss.
-  Plotting uses matplotlib when available, otherwise a dependency-free SVG.
-- Prints the resolved output directory and stage/batch progress immediately;
-  `warmup_progress.json` is updated from startup, before validation finishes.
-- Uses `gradient_checkpointing(use_reentrant=False)` + `logits_to_keep` so peak VRAM
-  stays < 9 GB / 32 GB on `2 x RTX 5090`.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -445,12 +420,11 @@ def _save_svg_loss_curve(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Stage 1 401-step lightweight self-warmup")
-    parser.add_argument("--project-root", type=Path, default=Path("/home/qluai/RORES-MR2_wc"))
+    parser = argparse.ArgumentParser(description="")
+    parser.add_argument("--project-root", type=Path)
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path("/home/qluai/RORES-MR2_wc/runs/mimic-IV/s1-warmup_400steps"),
     )
     parser.add_argument("--num-train-candidates", type=int, default=600)
     parser.add_argument("--warmup-steps", type=int, default=400)
@@ -546,9 +520,9 @@ def main() -> None:
     random.seed(args.seed + local_rank)
 
     root = args.project_root.resolve()
-    model_path = "/home/qluai/RORES-MR2_wc/models/Llama-3.2-3B-Instruct"
-    train_path = root / "data/mimic4/can0.2_ddi10/sft_training_data_train.jsonl"
-    val_path = "/home/qluai/RORES-MR2_wc/data/mimic4/can0.2_ddi10/sft_training_data_val.jsonl"
+    model_path = ""
+    train_path = root / ""
+    val_path = ""
     log_stage("loading_validation_data", f"Loading validation data: {val_path}")
     with open(val_path, "r", encoding="utf-8") as f:
         val_records = [json.loads(line) for line in f if line.strip()]
@@ -568,7 +542,7 @@ def main() -> None:
         f"with seed={args.seed}; the same subset is used at every evaluation.",
         num_validation_samples=len(val_records), validation_seed=args.seed,
     )
-    meta_dir = root / "data/mimic3/meta"
+    meta_dir = root / ""
 
     if is_main:
         args.output_dir.mkdir(parents=True, exist_ok=True)

@@ -1,11 +1,3 @@
-#!/usr/bin/env python3
-"""Persistent localhost vLLM Continuous-Batching Dynamic-LoRA Server (`GPU 0`).
-
-Accelerates Stage 1 (`Set-OPSD`) and Stage 2 (`Safety RL`) on-policy rollouts and
-`val-100` / `val-790` evaluations by ~15-20x over HuggingFace static batching,
-while keeping `GPU 1` 100% dedicated to PyTorch Learner & Privileged Self-Teacher.
-"""
-
 from __future__ import annotations
 
 import argparse
